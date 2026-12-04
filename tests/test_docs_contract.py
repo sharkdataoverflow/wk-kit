@@ -133,6 +133,23 @@ class DocsContractTest(unittest.TestCase):
             data = json.loads(proc.stdout)
             self.assertTrue(any("requires evidence_level='measured'" in e for e in data["errors"]))
 
+    def test_feature_and_refactor_plan_kinds_pass_validation(self) -> None:
+        for kind in ("feature", "refactor"):
+            plan_text = (
+                VALID_PLAN_CARD.replace("id: OPT-P0-001", f"id: {kind.upper()}-P1-001")
+                .replace("kind: perf", f"kind: {kind}")
+                .replace("evidence_level: measured", "evidence_level: hypothesis")
+                .replace("status: success", "status: in-progress")
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                p = Path(tmp)
+                plan = p / f"{kind}.md"
+                plan.write_text(plan_text, encoding="utf-8")
+                proc = run_wk(["validate", "--repo", str(p), "--plan", str(plan)])
+                self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+                data = json.loads(proc.stdout)
+                self.assertTrue(data["ok"])
+
     def test_template_cli_and_thin_skill_frontmatter_consistency(self) -> None:
         for kind in ("report", "plan"):
             proc = run_wk(["template", kind])

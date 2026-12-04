@@ -41,6 +41,11 @@ in a fresh clone):
 Include objective, affected modules, approach, validation strategy, rollback
 plan, and any approval-sensitive actions or parallel work boundaries.
 
+When planning via `/plan` or any interactive planning workflow, persist the
+finalized execution plan into `docs/exec-plans/active/<ID>.md` using the
+`wk template plan` YAML Frontmatter contract (keep it local and uncommitted per
+`plan-commit-approval`) and verify it with `wk validate --plan <path>`.
+
 ### Implement & Validate
 
 - Respect documented module boundaries and preserve user edits and generated
