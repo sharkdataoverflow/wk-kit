@@ -17,6 +17,7 @@ from wk_kit.config import (
 )
 from wk_kit.detect import detect_repo_traits
 from wk_kit.manifest import install_or_upgrade_skills
+from wk_kit.preflight import run_preflight_checks
 
 
 def register_parser(subparsers: Any) -> None:
@@ -45,6 +46,16 @@ def register_parser(subparsers: Any) -> None:
         "--skip-bootstrap",
         action="store_true",
         help="Skip invoking the built-in governance bootstrap scaffold (only install wk skills & repo-index wk block).",
+    )
+    parser.add_argument(
+        "--skip-tool-check",
+        action="store_true",
+        help="Skip system tool preflight checks (python3, git, bash, cppcheck, clang-tidy, etc.).",
+    )
+    parser.add_argument(
+        "--strict-tools",
+        action="store_true",
+        help="Fail init if any recommended system tool is missing or below the minimum version.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Preview planned actions without modifying files.")
     parser.add_argument("--force", action="store_true", help="Overwrite locally modified or conflicting skill entries.")
@@ -100,6 +111,43 @@ def run_init(args: argparse.Namespace) -> int:
     else:
         skills = traits["recommended_skills"]
 
+    if args.skip_tool_check:
+        preflight: dict[str, Any] = {
+            "ok": True,
+            "status": "skipped",
+            "strict": args.strict_tools,
+            "checks": [],
+            "missing_required": [],
+            "outdated_required": [],
+            "missing_recommended": [],
+            "outdated_recommended": [],
+            "errors": [],
+            "warnings": [],
+        }
+    else:
+        preflight = run_preflight_checks(
+            repo_root,
+            skills,
+            traits,
+            skip_bootstrap=args.skip_bootstrap,
+            strict=args.strict_tools,
+        )
+        for warn in preflight["warnings"]:
+            print(f"Warning: {warn}", file=sys.stderr)
+        if not preflight["ok"]:
+            for err in preflight["errors"]:
+                print(f"Error: {err}", file=sys.stderr)
+            summary = {
+                "repo": str(repo_root),
+                "dry_run": args.dry_run,
+                "aborted": True,
+                "detected_traits": traits,
+                "enabled_skills": skills,
+                "preflight": preflight,
+            }
+            print(json.dumps(summary, indent=2, ensure_ascii=False))
+            return 1
+
     bootstrap_info: dict[str, Any] = {"ran": False, "reason": "skipped by --skip-bootstrap"}
     if not args.skip_bootstrap:
         bootstrap_info = _run_bootstrap_scaffold(repo_root, dry_run=args.dry_run)
@@ -134,6 +182,7 @@ def run_init(args: argparse.Namespace) -> int:
         "local_only": args.local_only,
         "detected_traits": traits,
         "enabled_skills": skills,
+        "preflight": preflight,
         "bootstrap": bootstrap_info,
         "install": {
             "kit_version": install_result["kit_version"],

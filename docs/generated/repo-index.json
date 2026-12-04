@@ -1,0 +1,216 @@
+{
+  "schema_version": 2,
+  "generated_by": {
+    "skill": "project-bootstrap-from-agents",
+    "template_version": 2
+  },
+  "repo": {
+    "name": "wk-kit",
+    "language": "python",
+    "entrypoint": "wk_kit/cli.py",
+    "purpose": "Unified thin-wrapper engineering workflow kit (init/sync, audit-cpp, perf) with shared document contracts and hash-safe project skill upgrades."
+  },
+  "docs": {
+    "agent_guide": "AGENTS.md",
+    "architecture": "ARCHITECTURE.md",
+    "validation": "docs/VALIDATION.md",
+    "task_recipes": "docs/TASK_RECIPES.md",
+    "comment_style": "docs/COMMENT_STYLE.md",
+    "plans_root": "docs/plans",
+    "exec_plans_root": "docs/exec-plans",
+    "exec_plans_active": "docs/exec-plans/active",
+    "exec_plans_completed": "docs/exec-plans/completed",
+    "ignore_file": ".gitignore",
+    "local_ignored_roots": [
+      "docs/plans",
+      "docs/exec-plans",
+      "docs/reports"
+    ],
+    "agent_guidance_root": ".agents",
+    "context": null,
+    "adrs": null
+  },
+  "areas": [
+    {
+      "path": "wk_kit",
+      "role": "Core Python package (CLI entrypoint, config, repo detection, docs contract, manifest, preflight)"
+    },
+    {
+      "path": "wk_kit/commands",
+      "role": "Thin CLI subcommand handlers (init, upgrade, status, sync, audit, perf, validate)"
+    },
+    {
+      "path": "wk_kit/engines",
+      "role": "Self-contained execution engines (bootstrap, audit, perf)"
+    },
+    {
+      "path": "wk_kit/templates",
+      "role": "Packaged static templates for bootstrap docs, report/plan envelopes, overrides, and project skills"
+    },
+    {
+      "path": "tests",
+      "role": "Standard-library unittest suite covering contracts, preflight, init/upgrade, and end-to-end workflows"
+    },
+    {
+      "path": ".agents",
+      "role": "Managed project-local wk skills, manifest, and override directory"
+    }
+  ],
+  "key_files": [
+    "pyproject.toml",
+    "README.md",
+    "wk_kit/cli.py",
+    "wk_kit/config.py",
+    "wk_kit/detect.py",
+    "wk_kit/docs_contract.py",
+    "wk_kit/manifest.py",
+    "wk_kit/preflight.py"
+  ],
+  "entrypoints": [
+    {
+      "name": "wk",
+      "path": "wk_kit/cli.py",
+      "callable": "wk_kit.cli:main"
+    }
+  ],
+  "validation": {
+    "commands": [
+      "python3 -m unittest discover -s tests -v",
+      "wk sync .",
+      "wk validate --expect-clean-repo"
+    ],
+    "manual_evidence": [
+      "Manual review against docs/COMMENT_STYLE.md for public API and docstring changes"
+    ],
+    "todos": []
+  },
+  "agent": {
+    "context_reading_order": [
+      "README.md",
+      "pyproject.toml",
+      "ARCHITECTURE.md",
+      "docs/VALIDATION.md",
+      "docs/TASK_RECIPES.md",
+      "docs/COMMENT_STYLE.md"
+    ],
+    "tool_surfaces": [
+      "wk CLI (init, upgrade, status, sync, audit, perf, validate, template)",
+      "Managed project skills in .agents/skills/ (wk-sync, wk-commit, wk-perf)",
+      "python3 -m unittest discover -s tests -v"
+    ],
+    "approval_sensitive_operations": [
+      "wk upgrade --force overwriting locally modified managed files",
+      "Executing arbitrary benchmark commands via wk perf",
+      "Destructive Git operations or committing docs/plans/** and docs/exec-plans/**"
+    ],
+    "untrusted_inputs": [
+      "Target repository contents and external tool outputs (git, cppcheck, clang-tidy, cmake, benchmark binaries)",
+      "Generated report outputs under docs/reports/"
+    ],
+    "generated_artifacts": [
+      "docs/generated/repo-index.json (wk section refreshed by wk sync)",
+      ".agents/wk-manifest.json",
+      "docs/reports/**"
+    ],
+    "eval_or_trace_workflows": [
+      "wk sync .",
+      "wk validate --expect-clean-repo",
+      "python3 -m unittest discover -s tests -v"
+    ],
+    "agent_docs": [
+      ".agents/skills/wk-commit/SKILL.md",
+      ".agents/skills/wk-perf/SKILL.md",
+      ".agents/skills/wk-sync/SKILL.md",
+      ".agents/wk-overrides/README.md"
+    ],
+    "domain_context": {
+      "context_file": null,
+      "adr_directory": null,
+      "domain_guide": null,
+      "vocabulary_rule": null,
+      "adr_conflict_rule": null
+    },
+    "issue_tracker": {
+      "source": null,
+      "provider": null,
+      "read_commands": [],
+      "write_commands": [],
+      "merge_request_policy": null
+    },
+    "triage_labels": {
+      "source": null,
+      "canonical_roles": []
+    },
+    "commit_gate": {
+      "commit_message_language": "zh-CN (English Conventional Commit type prefix allowed)",
+      "pre_commit_formatting": null,
+      "governance_sync_required": true,
+      "plan_commit_requires_explicit_approval": true,
+      "ignored_local_roots": [
+        "docs/plans",
+        "docs/exec-plans",
+        "docs/reports"
+      ],
+      "review_files": [
+        "AGENTS.md",
+        "ARCHITECTURE.md",
+        "docs/VALIDATION.md",
+        "docs/TASK_RECIPES.md",
+        "docs/COMMENT_STYLE.md",
+        "docs/generated/repo-index.json"
+      ],
+      "no_change_policy": "Record '治理文档：已复核，无需更新' in the commit body (or in the final report when not committing); do not make empty edits.",
+      "tracked_updates": "Include tracked governance updates in the same commit or report why authorized scope or ignore rules exclude them."
+    },
+    "todos": []
+  },
+  "task_types": [
+    "bugfix",
+    "feature",
+    "refactor",
+    "perf",
+    "docs",
+    "analysis",
+    "agent-workflow"
+  ],
+  "wk": {
+    "schema_version": 1,
+    "kit_version": "0.1.0",
+    "mode": "copy",
+    "local_only": false,
+    "enabled_skills": [
+      "wk-commit",
+      "wk-perf",
+      "wk-sync"
+    ],
+    "paths": {
+      "manifest": ".agents/wk-manifest.json",
+      "overrides_dir": ".agents/wk-overrides",
+      "plans_active": "docs/exec-plans/active",
+      "plans_completed": "docs/exec-plans/completed",
+      "reports_root": "docs/reports",
+      "scratch_root": "/tmp/wk-wk-kit"
+    },
+    "detected": {
+      "languages": [
+        "python"
+      ],
+      "build_systems": [
+        "python"
+      ],
+      "has_cpp": false,
+      "has_benchmarks": true
+    },
+    "audit": {
+      "compile_db": "/tmp/wk-wk-kit/build/compile_commands.json",
+      "exclude_paths": [],
+      "default_profile": "default,exception"
+    },
+    "perf": {
+      "default_build_mode": "interpreted",
+      "smoke_test_cmd": "python3 -m unittest tests.test_docs_contract -v",
+      "full_test_cmd": "python3 -m unittest discover -s tests -v",
+      "bench_cmds": {}
+    }
+  }
+}
