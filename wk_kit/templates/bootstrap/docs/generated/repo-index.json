@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "generated_by": {
+    "skill": "project-bootstrap-from-agents",
+    "template_version": 2
+  },
+  "repo": {
+    "name": "REPLACE_ME",
+    "language": "REPLACE_ME",
+    "entrypoint": "REPLACE_ME",
+    "purpose": "Describe the repository's purpose."
+  },
+  "docs": {
+    "agent_guide": "AGENTS.md",
+    "architecture": "ARCHITECTURE.md",
+    "validation": "docs/VALIDATION.md",
+    "task_recipes": "docs/TASK_RECIPES.md",
+    "comment_style": "docs/COMMENT_STYLE.md",
+    "plans_root": "docs/plans",
+    "exec_plans_root": "docs/exec-plans",
+    "exec_plans_active": "docs/exec-plans/active",
+    "exec_plans_completed": "docs/exec-plans/completed",
+    "ignore_file": ".gitignore",
+    "local_ignored_roots": ["docs/plans", "docs/exec-plans", "docs/reports"],
+    "agent_guidance_root": null,
+    "context": null,
+    "adrs": null
+  },
+  "areas": [],
+  "key_files": [],
+  "entrypoints": [],
+  "validation": {
+    "commands": [],
+    "manual_evidence": [],
+    "todos": [
+      "TODO: confirm validation command"
+    ]
+  },
+  "agent": {
+    "context_reading_order": [
+      "README or primary docs",
+      "primary manifest or build file",
+      "ARCHITECTURE.md",
+      "docs/VALIDATION.md",
+      "docs/TASK_RECIPES.md",
+      "docs/COMMENT_STYLE.md"
+    ],
+    "tool_surfaces": [],
+    "approval_sensitive_operations": [],
+    "untrusted_inputs": [],
+    "generated_artifacts": [],
+    "eval_or_trace_workflows": [],
+    "agent_docs": [],
+    "domain_context": {
+      "context_file": null,
+      "adr_directory": null,
+      "domain_guide": null,
+      "vocabulary_rule": null,
+      "adr_conflict_rule": null
+    },
+    "issue_tracker": {
+      "source": null,
+      "provider": null,
+      "read_commands": [],
+      "write_commands": [],
+      "merge_request_policy": null
+    },
+    "triage_labels": {
+      "source": null,
+      "canonical_roles": []
+    },
+    "commit_gate": {
+      "commit_message_language": "zh-CN (English Conventional Commit type prefix allowed)",
+      "pre_commit_formatting": null,
+      "governance_sync_required": true,
+      "plan_commit_requires_explicit_approval": true,
+      "ignored_local_roots": ["docs/plans", "docs/exec-plans", "docs/reports"],
+      "review_files": [
+        "AGENTS.md",
+        "ARCHITECTURE.md",
+        "docs/VALIDATION.md",
+        "docs/TASK_RECIPES.md",
+        "docs/COMMENT_STYLE.md",
+        "docs/generated/repo-index.json"
+      ],
+      "no_change_policy": "Record '治理文档：已复核，无需更新' in the commit body (or in the final report when not committing); do not make empty edits.",
+      "tracked_updates": "Include tracked governance updates in the same commit or report why authorized scope or ignore rules exclude them."
+    },
+    "todos": [
+      "TODO: confirm agent tool surfaces",
+      "TODO: confirm eval or trace workflow"
+    ]
+  },
+  "task_types": [
+    "bugfix",
+    "feature",
+    "refactor",
+    "perf",
+    "docs",
+    "analysis",
+    "agent-workflow"
+  ]
+}

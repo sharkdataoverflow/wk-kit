@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wk-kit"
+version = "0.1.0"
+description = "Unified thin-wrapper engineering workflow kit (init/sync, audit-cpp, perf) with shared document contracts and hash-safe project skill upgrades."
+readme = "README.md"
+requires-python = ">=3.8"
+
+[project.scripts]
+wk = "wk_kit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["wk_kit*"]
+
+[tool.setuptools.package-data]
+wk_kit = [
+    "engines/bootstrap/*.sh",
+    "templates/skills/*/*.md",
+    "templates/docs/*.md",
+    "templates/overrides/*.md",
+    "templates/bootstrap/*",
+    "templates/bootstrap/docs/*",
+    "templates/bootstrap/docs/generated/*",
+    "templates/bootstrap/snippets/*",
+]

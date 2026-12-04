@@ -1,0 +1,7 @@
+# Managed template files: <src relative to assets/> <dst relative to target_dir>
+AGENTS.md AGENTS.md
+ARCHITECTURE.md ARCHITECTURE.md
+docs/VALIDATION.md docs/VALIDATION.md
+docs/TASK_RECIPES.md docs/TASK_RECIPES.md
+docs/COMMENT_STYLE.md docs/COMMENT_STYLE.md
+docs/generated/repo-index.json docs/generated/repo-index.json

@@ -1,0 +1,106 @@
+"""`wk audit` command: C/C++ static analysis using repo-index.json defaults."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+from typing import Any
+
+from wk_kit.config import load_repo_index, resolve_engine_script
+
+
+def register_parser(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "audit",
+        help="Run C/C++ static analysis using repo-index.json defaults.",
+    )
+    parser.add_argument("--root", default=".", help="Target repository root (default: current directory).")
+    parser.add_argument("--compile-db", default=None, help="Override compile_commands.json path.")
+    parser.add_argument("--output", default=None, help="Override parent output directory (default: docs/reports/audit).")
+    parser.add_argument("--profile", default=None, help="Override analyzer profile (default from repo-index.json).")
+    parser.add_argument("--exclude", action="append", default=None, help="Additional exclude paths (repeatable).")
+    parser.add_argument("--changed-since", default=None, help="Incremental audit against a git revision.")
+    parser.add_argument("--baseline", default=None, help="Optional false-positives baseline JSON to compare after analysis.")
+    parser.add_argument("--dry-run", action="store_true", help="Print resolved audit engine command without executing.")
+    parser.set_defaults(handler=run_audit)
+
+
+def build_audit_command(args: argparse.Namespace) -> tuple[list[str], Path, Path]:
+    repo_root = Path(args.root).resolve()
+    index = load_repo_index(repo_root)
+    wk_cfg = index.get("wk", {}) if isinstance(index.get("wk"), dict) else {}
+    audit_cfg = wk_cfg.get("audit", {}) if isinstance(wk_cfg.get("audit"), dict) else {}
+    paths_cfg = wk_cfg.get("paths", {}) if isinstance(wk_cfg.get("paths"), dict) else {}
+
+    compile_db = args.compile_db or audit_cfg.get("compile_db")
+    if not compile_db:
+        compile_db = f"/tmp/wk-{repo_root.name}/build/compile_commands.json"
+
+    reports_root = paths_cfg.get("reports_root", "docs/reports")
+    out_dir = Path(args.output).resolve() if args.output else (repo_root / reports_root / "audit").resolve()
+    profile = args.profile or audit_cfg.get("default_profile", "default,exception")
+
+    excludes: list[str] = list(audit_cfg.get("exclude_paths", []))
+    if args.exclude:
+        for ex in args.exclude:
+            if ex not in excludes:
+                excludes.append(ex)
+
+    script = resolve_engine_script("audit", "run_static_analysis.py")
+    cmd = [
+        sys.executable,
+        str(script),
+        "--root",
+        str(repo_root),
+        "--compile-db",
+        str(compile_db),
+        "--output",
+        str(out_dir),
+        "--profile",
+        str(profile),
+    ]
+    for ex in excludes:
+        cmd.extend(["--exclude", ex])
+    if args.changed_since:
+        cmd.extend(["--changed-since", args.changed_since])
+    return cmd, script, out_dir
+
+
+def run_audit(args: argparse.Namespace) -> int:
+    cmd, script, out_dir = build_audit_command(args)
+    if args.dry_run:
+        print(" ".join(cmd))
+        return 0
+    if not script.is_file():
+        print(f"Error: audit engine script not found: {script}", file=sys.stderr)
+        return 1
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(cmd, check=False)
+    if proc.returncode not in (0, 2):
+        return proc.returncode
+
+    if args.baseline:
+        compare_script = resolve_engine_script("audit", "compare_baseline.py")
+        if compare_script.is_file():
+            run_dirs = sorted(p for p in out_dir.iterdir() if p.is_dir())
+            if run_dirs:
+                latest = run_dirs[-1]
+                findings = latest / "analyzer-findings.json"
+                if findings.is_file():
+                    subprocess.run(
+                        [
+                            sys.executable,
+                            str(compare_script),
+                            "--findings",
+                            str(findings),
+                            "--baseline",
+                            str(args.baseline),
+                            "--output",
+                            str(latest / "baseline-diff.json"),
+                        ],
+                        check=False,
+                    )
+    return proc.returncode
