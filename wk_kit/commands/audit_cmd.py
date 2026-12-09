@@ -22,6 +22,8 @@ def register_parser(subparsers: Any) -> None:
     parser.add_argument("--profile", default=None, help="Override analyzer profile (default from repo-index.json).")
     parser.add_argument("--exclude", action="append", default=None, help="Additional exclude paths (repeatable).")
     parser.add_argument("--changed-since", default=None, help="Incremental audit against a git revision.")
+    parser.add_argument("--commit", default=None, help="Incremental audit for a single git commit (excludes dirty worktree).")
+    parser.add_argument("--skip-cppcheck", action="store_true", help="Skip cppcheck and run clang-tidy only.")
     parser.add_argument("--baseline", default=None, help="Optional false-positives baseline JSON to compare after analysis.")
     parser.add_argument("--dry-run", action="store_true", help="Print resolved audit engine command without executing.")
     parser.set_defaults(handler=run_audit)
@@ -63,13 +65,33 @@ def build_audit_command(args: argparse.Namespace) -> tuple[list[str], Path, Path
     ]
     for ex in excludes:
         cmd.extend(["--exclude", ex])
-    if args.changed_since:
-        cmd.extend(["--changed-since", args.changed_since])
+    changed_since = getattr(args, "changed_since", None)
+    commit = getattr(args, "commit", None)
+    skip_cppcheck = bool(getattr(args, "skip_cppcheck", False))
+
+    if changed_since is not None and commit is not None:
+        raise ValueError("--changed-since and --commit are mutually exclusive.")
+    if changed_since is not None:
+        changed_since = changed_since.strip()
+        if not changed_since or changed_since.startswith("-"):
+            raise ValueError("--changed-since must be a non-empty Git revision not starting with '-'.")
+        cmd.extend(["--changed-since", changed_since])
+    if commit is not None:
+        commit = commit.strip()
+        if not commit or commit.startswith("-"):
+            raise ValueError("--commit must be a non-empty Git commit revision not starting with '-'.")
+        cmd.extend(["--commit", commit])
+    if skip_cppcheck:
+        cmd.append("--skip-cppcheck")
     return cmd, script, out_dir
 
 
 def run_audit(args: argparse.Namespace) -> int:
-    cmd, script, out_dir = build_audit_command(args)
+    try:
+        cmd, script, out_dir = build_audit_command(args)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     if args.dry_run:
         print(" ".join(cmd))
         return 0

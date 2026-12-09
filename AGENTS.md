@@ -102,7 +102,7 @@ trigger CI, or modify repository state:
 Known agent/tool surfaces:
 
 - `wk` CLI (`wk_kit/cli.py`: `init`, `upgrade`, `status`, `sync`, `audit`, `perf`, `validate`, `template`)
-- Managed project skills in `.agents/skills/` (`wk-sync`, `wk-commit`, `wk-review`, `wk-perf`) and overrides in `.agents/wk-overrides/`
+- Managed project skills in `.agents/skills/` (`wk-sync`, `wk-commit`, `wk-review`, `wk-perf`, `wk-opti`) and overrides in `.agents/wk-overrides/`
 - Standard-library Python test runner (`python3 -m unittest discover -s tests -v`)
 
 ## 5. Architectural Rules

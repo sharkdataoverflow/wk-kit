@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wk-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Unified thin-wrapper engineering workflow kit (init/sync, audit-cpp, perf) with shared document contracts and hash-safe project skill upgrades."
 readme = "README.md"
 requires-python = ">=3.8"

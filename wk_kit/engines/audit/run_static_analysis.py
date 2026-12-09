@@ -59,6 +59,9 @@ PROFILES: dict[str, list[str]] = {
         "-cert-err60-cpp",
         "clang-analyzer-security.*",
     ],
+    "performance": [
+        "performance-*",
+    ],
 }
 
 DEFAULT_CLANG_CHECKS = "-*," + ",".join(PROFILES["default"])
@@ -186,6 +189,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Only include translation units changed relative to this Git revision (plus dirty worktree)",
     )
     parser.add_argument(
+        "--commit",
+        help="Only include translation units changed in this single Git commit (excludes dirty worktree)",
+    )
+    parser.add_argument(
         "--generated-regex",
         default=DEFAULT_GENERATED_REGEX,
         help="Regex identifying generated translation units and diagnostics",
@@ -215,7 +222,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--profile",
         default="default",
-        help="Comma-separated clang-tidy check profiles: default,exception,concurrency,security",
+        help="Comma-separated clang-tidy check profiles: default,exception,concurrency,security,performance",
     )
     parser.add_argument(
         "--clang-checks",
@@ -403,12 +410,15 @@ def collect_git_info(root: Path) -> Optional[dict[str, Any]]:
 
 
 def collect_changed_files(root: Path, rev: str) -> tuple[set[Path], list[str]]:
+    clean_rev = rev.strip()
+    if not clean_rev or clean_rev.startswith("-"):
+        raise ValueError(f"invalid --changed-since revision '{rev}': must be a non-empty Git revision not starting with '-'")
     git_bin = shutil.which("git")
     if not git_bin:
         raise ValueError("git is required for --changed-since")
 
     commands = [
-        [git_bin, "-C", str(root), "diff", "--name-only", f"{rev}...HEAD"],
+        [git_bin, "-C", str(root), "diff", "--name-only", f"{clean_rev}...HEAD"],
         [git_bin, "-C", str(root), "diff", "--name-only"],
         [git_bin, "-C", str(root), "diff", "--cached", "--name-only"],
         [git_bin, "-C", str(root), "ls-files", "--others", "--exclude-standard"],
@@ -427,6 +437,67 @@ def collect_changed_files(root: Path, rev: str) -> tuple[set[Path], list[str]]:
             changed_paths.add(full)
             if Path(rel).suffix.lower() in HEADER_EXTENSIONS:
                 changed_headers.add(rel)
+    return changed_paths, sorted(changed_headers)
+
+
+def collect_commit_files(root: Path, rev: str) -> tuple[set[Path], list[str]]:
+    """Return non-deleted file paths and header paths touched by a single Git commit.
+
+    Resolves ``rev`` to a canonical commit SHA, uses first-parent diff for merge
+    commits, includes root commits, and excludes dirty worktree entries.
+    Raises ``ValueError`` if git is unavailable or ``rev`` is empty, option-like,
+    or cannot be resolved to a commit.
+    """
+    clean_rev = rev.strip()
+    if not clean_rev or clean_rev.startswith("-"):
+        raise ValueError(f"invalid --commit revision '{rev}': must be a non-empty Git commit revision not starting with '-'")
+    git_bin = shutil.which("git")
+    if not git_bin:
+        raise ValueError("git is required for --commit")
+
+    verify_res = subprocess.run(
+        [git_bin, "-C", str(root), "rev-parse", "--verify", "--quiet", f"{clean_rev}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    commit_sha = verify_res.stdout.strip()
+    if verify_res.returncode != 0 or not commit_sha:
+        raise ValueError(f"invalid --commit revision '{rev}': {verify_res.stderr.strip() or 'commit not found'}")
+
+    diff_res = subprocess.run(
+        [
+            git_bin,
+            "-c",
+            "core.quotepath=false",
+            "-C",
+            str(root),
+            "show",
+            "--format=",
+            "--name-only",
+            "-m",
+            "--first-parent",
+            "--diff-filter=d",
+            "-z",
+            commit_sha,
+            "--",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if diff_res.returncode != 0:
+        raise ValueError(f"failed to inspect --commit '{rev}': {diff_res.stderr.strip()}")
+
+    changed_paths: set[Path] = set()
+    changed_headers: set[str] = set()
+    for rel in diff_res.stdout.split("\0"):
+        if not rel:
+            continue
+        full = (root / rel).resolve()
+        changed_paths.add(full)
+        if Path(rel).suffix.lower() in HEADER_EXTENSIONS:
+            changed_headers.add(rel)
     return changed_paths, sorted(changed_headers)
 
 
@@ -1074,9 +1145,18 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     changed_paths: Optional[set[Path]] = None
     changed_headers: list[str] = []
-    if args.changed_since:
+    if args.changed_since is not None and args.commit is not None:
+        print("Error: --changed-since and --commit are mutually exclusive", file=sys.stderr)
+        return 2
+    if args.changed_since is not None:
         try:
             changed_paths, changed_headers = collect_changed_files(root, args.changed_since)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 2
+    elif args.commit is not None:
+        try:
+            changed_paths, changed_headers = collect_commit_files(root, args.commit)
         except ValueError as error:
             print(str(error), file=sys.stderr)
             return 2
@@ -1091,11 +1171,12 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     git_info = collect_git_info(root)
     compile_db_mtime, stale_inputs = find_stale_build_inputs(root, compile_db, exclusions)
+    has_git_filter = args.changed_since is not None or args.commit is not None
     header_only_warning = bool(changed_headers) and (
-        len(included) == 0 or bool(args.changed_since)
+        len(included) == 0 or has_git_filter
     )
 
-    if not included and not (args.changed_since and changed_headers):
+    if not included and not (has_git_filter and changed_headers):
         print("no translation units remain after filtering", file=sys.stderr)
         return 2
 
@@ -1116,9 +1197,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         "stale_build_inputs": stale_inputs,
         "command_line": shlex.join(sys.argv if argv is None else ["run_static_analysis.py", *argv]),
         "python_version": sys.version.split()[0],
-        "focused_scan": bool(args.include_regex or args.changed_since),
+        "focused_scan": bool(args.include_regex or has_git_filter),
         "include_regex": args.include_regex,
         "changed_since": args.changed_since,
+        "commit": args.commit,
         "changed_headers": changed_headers,
         "header_only_changes_warning": header_only_warning,
         "generated_regex": args.generated_regex,
@@ -1143,6 +1225,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "focused_scan": manifest["focused_scan"],
         "include_regex": manifest["include_regex"],
         "changed_since": manifest["changed_since"],
+        "commit": manifest["commit"],
         "header_only_changes_warning": manifest["header_only_changes_warning"],
         "excluded_prefixes": manifest["excluded_prefixes"],
         "original_translation_units": manifest["original_translation_units"],

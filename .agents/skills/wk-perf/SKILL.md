@@ -1,6 +1,6 @@
 ---
 name: wk-perf
-description: Run an evidence-driven performance optimization loop inside this wk-initialized repository using repo-index.json commands, docs/exec-plans/active/ task cards, statistical baseline/after comparison via wk perf, two-stage correctness checks, safe rollback, and unified docs/reports/perf/ reports. Do not use for read-only static quality audits (use wk-audit-cpp) or speculative refactoring.
+description: Run an evidence-driven performance optimization loop inside this wk-initialized repository using repo-index.json commands, docs/exec-plans/active/ task cards, statistical baseline/after comparison via wk perf, two-stage correctness checks, safe rollback, and unified docs/reports/perf/ reports. Do not use for read-only static quality audits (use wk-audit-cpp), lightweight diff/commit copy and over-abstraction checks (use wk-opti), or speculative refactoring.
 ---
 
 # wk-perf（统一体系性能优化闭环）

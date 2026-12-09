@@ -170,6 +170,18 @@ class DocsContractTest(unittest.TestCase):
             data = json.loads(proc_bad.stdout)
             self.assertTrue(any("Frontmatter status 'approve' invalid" in e for e in data["errors"]))
 
+    def test_opti_workflow_report_passes_validation(self) -> None:
+        opti_report = VALID_UNIFIED_REPORT.replace("workflow: wk-perf", "workflow: wk-opti").replace(
+            "status: success", "status: completed"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            rep = p / "opti.md"
+            rep.write_text(opti_report, encoding="utf-8")
+            proc = run_wk(["validate", "--repo", str(p), "--report", str(rep)])
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
+
     def test_template_cli_and_thin_skill_frontmatter_consistency(self) -> None:
         for kind in ("report", "plan"):
             proc = run_wk(["template", kind])
