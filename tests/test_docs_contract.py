@@ -150,6 +150,26 @@ class DocsContractTest(unittest.TestCase):
                 data = json.loads(proc.stdout)
                 self.assertTrue(data["ok"])
 
+    def test_review_report_uses_canonical_statuses(self) -> None:
+        review_report = (
+            VALID_UNIFIED_REPORT.replace("doc_type: perf-report", "doc_type: review-report")
+            .replace("workflow: wk-perf", "workflow: wk-review")
+            .replace("status: success", "status: completed")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            ok_rep = p / "review_ok.md"
+            ok_rep.write_text(review_report, encoding="utf-8")
+            proc_ok = run_wk(["validate", "--repo", str(p), "--report", str(ok_rep)])
+            self.assertEqual(proc_ok.returncode, 0, msg=proc_ok.stdout + proc_ok.stderr)
+
+            bad_rep = p / "review_bad.md"
+            bad_rep.write_text(review_report.replace("status: completed", "status: approve"), encoding="utf-8")
+            proc_bad = run_wk(["validate", "--repo", str(p), "--report", str(bad_rep)])
+            self.assertEqual(proc_bad.returncode, 1)
+            data = json.loads(proc_bad.stdout)
+            self.assertTrue(any("Frontmatter status 'approve' invalid" in e for e in data["errors"]))
+
     def test_template_cli_and_thin_skill_frontmatter_consistency(self) -> None:
         for kind in ("report", "plan"):
             proc = run_wk(["template", kind])

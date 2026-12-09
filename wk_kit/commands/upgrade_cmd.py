@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from wk_kit.config import load_registry, register_project, upsert_repo_index_wk
+from wk_kit.config import ALL_PROJECT_SKILLS, load_registry, register_project, upsert_repo_index_wk
 from wk_kit.detect import detect_repo_traits
 from wk_kit.manifest import install_or_upgrade_skills, load_manifest
 
@@ -26,12 +26,23 @@ def register_parser(subparsers: Any) -> None:
         default=None,
         help="Optional mode override (defaults to mode recorded in wk-manifest.json).",
     )
+    parser.add_argument(
+        "--add-skills",
+        default=None,
+        help=f"Comma-separated additional skills to enable alongside existing ones (choices: {','.join(ALL_PROJECT_SKILLS)}).",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files.")
     parser.add_argument("--force", action="store_true", help="Overwrite locally modified managed files.")
     parser.set_defaults(handler=run_upgrade)
 
 
-def _upgrade_one(repo_root: Path, mode_override: str | None, dry_run: bool, force: bool) -> dict[str, Any]:
+def _upgrade_one(
+    repo_root: Path,
+    mode_override: str | None,
+    dry_run: bool,
+    force: bool,
+    add_skills: list[str] | None = None,
+) -> dict[str, Any]:
     if not repo_root.is_dir():
         return {"repo": str(repo_root), "ok": False, "error": "directory does not exist"}
     manifest = load_manifest(repo_root)
@@ -40,7 +51,10 @@ def _upgrade_one(repo_root: Path, mode_override: str | None, dry_run: bool, forc
 
     mode = mode_override or str(manifest.get("mode", "copy"))
     local_only = bool(manifest.get("local_only", False))
-    skills = list(manifest.get("skills", []))
+    existing_skills = list(manifest.get("skills", []))
+    extra = sorted(set(add_skills or []))
+    added_skills = [s for s in extra if s not in existing_skills]
+    skills = sorted(set(existing_skills) | set(added_skills))
     prev_version = str(manifest.get("kit_version", "unknown"))
 
     result = install_or_upgrade_skills(
@@ -70,22 +84,40 @@ def _upgrade_one(repo_root: Path, mode_override: str | None, dry_run: bool, forc
         "kit_version": result["kit_version"],
         "mode": mode,
         "dry_run": dry_run,
+        "added_skills": added_skills,
         "actions": result["actions"],
         "conflicts": result["conflicts"],
     }
 
 
 def run_upgrade(args: argparse.Namespace) -> int:
+    add_skills: list[str] = []
+    if args.add_skills is not None:
+        add_skills = [s.strip() for s in args.add_skills.split(",") if s.strip()]
+        if not add_skills:
+            print(
+                f"Error: --add-skills requires at least one skill. Allowed: {', '.join(ALL_PROJECT_SKILLS)}.",
+                file=sys.stderr,
+            )
+            return 1
+        invalid = list(dict.fromkeys(s for s in add_skills if s not in ALL_PROJECT_SKILLS))
+        if invalid:
+            print(
+                f"Error: unknown skills {invalid}. Allowed: {', '.join(ALL_PROJECT_SKILLS)}.",
+                file=sys.stderr,
+            )
+            return 1
+
     if args.all:
         reg = load_registry()
         projects = [Path(p) for p in sorted(reg.get("projects", {}).keys())]
-        results = [_upgrade_one(p, args.mode, args.dry_run, args.force) for p in projects]
+        results = [_upgrade_one(p, args.mode, args.dry_run, args.force, add_skills=add_skills) for p in projects]
         had_issue = any(not r.get("ok", False) for r in results)
         print(json.dumps({"count": len(results), "results": results}, indent=2, ensure_ascii=False))
         return 2 if had_issue else 0
 
     repo_root = Path(args.target).resolve()
-    res = _upgrade_one(repo_root, args.mode, args.dry_run, args.force)
+    res = _upgrade_one(repo_root, args.mode, args.dry_run, args.force, add_skills=add_skills)
     print(json.dumps(res, indent=2, ensure_ascii=False))
     if "error" in res:
         return 1

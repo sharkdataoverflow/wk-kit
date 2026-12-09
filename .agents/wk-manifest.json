@@ -1,22 +1,27 @@
 {
   "schema_version": 1,
-  "kit_version": "0.1.0",
+  "kit_version": "0.2.0",
   "mode": "copy",
   "local_only": false,
   "skills": [
     "wk-commit",
     "wk-perf",
+    "wk-review",
     "wk-sync"
   ],
-  "updated_at": "2026-12-04T01:10:13Z",
+  "updated_at": "2026-12-09T00:40:12Z",
   "files": {
     ".agents/skills/wk-commit/SKILL.md": {
       "type": "file",
-      "sha256": "f51464c8387989ed172b0c741b0964aacc7b0b7a8890d5ffd61f6f3e3a173212"
+      "sha256": "81183a8c56ba4e4b73e3d570fd092f97744689d95cc66675c1009e2af622405c"
     },
     ".agents/skills/wk-perf/SKILL.md": {
       "type": "file",
       "sha256": "90478934b086663927287b202e796a85f95bf48fadffc6d22fd7bd66461fa01a"
+    },
+    ".agents/skills/wk-review/SKILL.md": {
+      "type": "file",
+      "sha256": "aae273abad940f51ecd530a36f6e9f676b2bbb0117f71a30f80d73f356d61a35"
     },
     ".agents/skills/wk-sync/SKILL.md": {
       "type": "file",
@@ -24,7 +29,7 @@
     },
     ".agents/wk-overrides/README.md": {
       "type": "file",
-      "sha256": "3733bb910f148b0589444908ba9ef0b20cf9b1125c0ba10535fa6f3a9c16c66f"
+      "sha256": "6cc983fe6a7560045e3eec4adb0b7a15c8cae2d23943564327df273d4f984a74"
     }
   }
 }

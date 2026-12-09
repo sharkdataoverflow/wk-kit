@@ -21,8 +21,8 @@ description: Commit code changes inside this wk-initialized repository with clea
    - 遵循 `governance-sync`：复核 6 份受控治理文档，有事实变更则一并更新，无变更则在提交正文记录 `治理文档：已复核，无需更新`。
    - 查看最近提交（`git log --oneline -n 10~20`）对齐仓库的 type 词汇、分隔符与语言习惯；同时遵守 `AGENTS.md` 的 `zh-commit` 规则（Conventional Commit 前缀可用英文，描述与正文使用中文；无明确风格时回退至 Conventional Commits）。
 4. **提交前审查暂存代码**：
-   - 使用 `git diff --cached` 完整审查暂存内容（默认忽略子模块）。
-   - 以 Code Reviewer 视角重点排查：逻辑 Bug、行为回归、误暂存文件、不安全的配置/资源变更、高风险改动缺少验证。
+   - 若当前暂存改动已通过 `wk-review` 收口且此后无实质代码变更，仅核对暂存范围、误暂存文件与治理门禁，不重复做深度代码评审。
+   - 否则使用 `git diff --cached` 完整审查暂存内容（默认忽略子模块），以 Code Reviewer 视角重点排查：逻辑 Bug、行为回归、误暂存文件、不安全的配置/资源变更、高风险改动缺少验证。
    - 发现阻塞项立即中止提交，按文件与行号报告问题及待补验证；仅在审查无阻塞项或用户明确接受残余风险后继续。
 5. **提交前终检**：
    - 再次运行 `git diff --cached --stat` 确认无误暂存文件，确认提交信息与改动范围、仓库风格一致。

@@ -206,8 +206,9 @@ def install_or_upgrade_skills(
                     f"{rel_path}: locally modified (hash mismatch with manifest); skipped (use --force to overwrite)"
                 )
                 actions.append({"path": rel_path, "action": "conflict", "detail": "locally modified, preserved"})
-                # Preserve old recorded hash so future status still flags the modification
-                new_files_record[rel_path] = prev_entry if prev_entry else {"type": "file", "sha256": cur_hash}
+                # Preserve old recorded hash only if previously managed; never adopt an unmanaged local file hash
+                if prev_entry:
+                    new_files_record[rel_path] = prev_entry
 
     manifest_payload = {
         "schema_version": MANIFEST_SCHEMA_VERSION,

@@ -20,7 +20,7 @@ python3 -m pip install --no-build-isolation --no-deps --user -e ~/code/wk-kit
 |---|---|
 | `wk init [target]` | 系统工具预检（`python3`/`git`/`bash` 及 C++ 的 `cppcheck`/`clang-tidy`/`cmake`/`clang-format`，支持 `--strict-tools` / `--skip-tool-check`）、初始化治理骨架并物化项目级 `.agents/skills/wk-*` |
 | `wk status [target \| --all]` | 查看单仓库或全部已登记仓库的版本、模式与托管文件漂移状态 |
-| `wk upgrade [target \| --all]` | 基于 SHA-256 的三态安全升级（未手改自动覆盖，已手改默认跳过保护，支持 `--dry-run` / `--force`） |
+| `wk upgrade [target \| --all]` | 基于 SHA-256 的三态安全升级（未手改自动覆盖，已手改默认跳过保护，支持 `--add-skills` / `--dry-run` / `--force`） |
 | `wk sync [target]` | 刷新 `docs/generated/repo-index.json` 的 `wk` 配置块，运行治理检查与版本漂移检查 |
 | `wk audit [args...]` | C/C++ 只读静态分析引擎，自动从 `repo-index.json` 读取编译库/排除项并落盘到 `docs/reports/audit/` |
 | `wk perf bench \| compare [args...]` | 性能基准采样与统计对比引擎，自动落盘到 `docs/reports/perf/` |

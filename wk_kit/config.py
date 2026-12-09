@@ -19,7 +19,7 @@ OVERRIDES_TEMPLATES_ROOT = TEMPLATES_ROOT / "overrides"
 BOOTSTRAP_TEMPLATES_ROOT = TEMPLATES_ROOT / "bootstrap"
 ENGINES_ROOT = PACKAGE_ROOT / "engines"
 
-ALL_PROJECT_SKILLS = ("wk-sync", "wk-commit", "wk-audit-cpp", "wk-perf")
+ALL_PROJECT_SKILLS = ("wk-sync", "wk-commit", "wk-review", "wk-audit-cpp", "wk-perf")
 
 
 def resolve_engine_script(engine: str, script_name: str) -> Path:

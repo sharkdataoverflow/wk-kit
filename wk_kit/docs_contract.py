@@ -6,8 +6,8 @@ from pathlib import Path
 import re
 from typing import Any
 
-VALID_DOC_TYPES = {"audit-report", "perf-report", "bootstrap-report", "exec-plan"}
-VALID_WORKFLOWS = {"wk-init", "wk-sync", "wk-commit", "wk-audit-cpp", "wk-perf"}
+VALID_DOC_TYPES = {"audit-report", "perf-report", "bootstrap-report", "review-report", "exec-plan"}
+VALID_WORKFLOWS = {"wk-init", "wk-sync", "wk-commit", "wk-review", "wk-audit-cpp", "wk-perf"}
 VALID_REPORT_STATUSES = {"completed", "success", "not-proven", "regressed", "failed", "blocked"}
 VALID_PLAN_KINDS = {"defect", "perf", "tech-debt", "governance", "feature", "refactor"}
 VALID_PLAN_PRIORITIES = {"P0", "P1", "P2"}

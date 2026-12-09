@@ -4,6 +4,7 @@
 
 - `wk-sync.md`
 - `wk-commit.md`
+- `wk-review.md`
 - `wk-audit-cpp.md`
 - `wk-perf.md`
 
