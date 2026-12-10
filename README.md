@@ -54,12 +54,14 @@ wk sync /path/to/your-repo
 wk status /path/to/your-repo
 wk status --all
 
-# 预览升级，或向已初始化仓库增量启用新技能（如 wk-review、wk-opti、wk-ship）
+# 预览升级，或向已初始化仓库增量启用新技能 / 一键补齐推荐技能
 wk upgrade /path/to/your-repo --dry-run
 wk upgrade /path/to/your-repo --add-skills wk-review,wk-opti,wk-ship
+wk upgrade /path/to/your-repo --sync-recommended
 
-# 批量升级本机全部已登记仓库
+# 批量升级本机全部已登记仓库（附加 --sync-recommended 按各仓库特征一键补全缺失默认技能）
 wk upgrade --all
+wk upgrade --all --sync-recommended
 ```
 
 ## 核心命令
@@ -68,7 +70,7 @@ wk upgrade --all
 |---|---|
 | `wk init [target]` | 系统工具预检（支持 `--strict-tools` / `--skip-tool-check`）、检测语言/构建特征、搭建治理文档骨架并物化 `.agents/skills/wk-*`（支持 `--mode copy\|symlink`、`--local-only`、`--skills`、`--skip-bootstrap`、`--dry-run`、`--force`） |
 | `wk status [target \| --all]` | 查看单仓库或全部已登记仓库的版本、落地模式与托管文件漂移状态 |
-| `wk upgrade [target \| --all]` | 基于 SHA-256 的三态安全升级（未手改自动覆盖，已手改默认跳过保护，支持 `--add-skills` / `--mode` / `--dry-run` / `--force`） |
+| `wk upgrade [target \| --all]` | 基于 SHA-256 的三态安全升级（未手改自动覆盖，已手改默认跳过保护，支持 `--sync-recommended` / `--add-skills` / `--mode` / `--dry-run` / `--force`） |
 | `wk sync [target]` | 刷新 `docs/generated/repo-index.json` 的 `wk` 配置块，运行 `check_bootstrap.py` 治理检查与版本漂移检查 |
 | `wk audit [args...]` | C/C++ 只读静态分析封装，自动读取 `repo-index.json` 的编译库/排除项并输出至 `docs/reports/audit/`；支持 `--changed-since <rev>`、`--commit <rev>`、`--profile`、`--skip-cppcheck`、`--baseline` |
 | `wk perf bench \| compare [args...]` | 可复现性能基准采样（warmup/runs/多指标）与统计学对比引擎，自动落盘至 `docs/reports/perf/<run-id>/` |
@@ -77,7 +79,7 @@ wk upgrade --all
 
 ## 托管项目技能（`.agents/skills/wk-*`）
 
-`wk init` 会根据仓库特征自动物化以下薄壳技能（也可通过 `--skills` 或 `wk upgrade --add-skills` 显式增补）：
+`wk init` 会根据仓库特征自动物化以下薄壳技能（已有仓库可通过 `wk upgrade --sync-recommended` 按特征一键补齐，或用 `--add-skills` 显式增补）：
 
 | 技能 | 默认启用 | 定位与适用场景 |
 |---|---|---|

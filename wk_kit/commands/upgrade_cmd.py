@@ -38,6 +38,11 @@ def register_parser(subparsers: Any) -> None:
         default=None,
         help=f"Comma-separated additional skills to enable alongside existing ones (choices: {','.join(ALL_PROJECT_SKILLS)}).",
     )
+    parser.add_argument(
+        "--sync-recommended",
+        action="store_true",
+        help="Automatically enable any missing recommended skills detected for each repository.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files.")
     parser.add_argument("--force", action="store_true", help="Overwrite locally modified managed files.")
     parser.add_argument(
@@ -54,6 +59,7 @@ def _upgrade_one(
     dry_run: bool,
     force: bool,
     add_skills: list[str] | None = None,
+    sync_recommended: bool = False,
 ) -> dict[str, Any]:
     if not repo_root.is_dir():
         return {
@@ -89,9 +95,14 @@ def _upgrade_one(
     mode = mode_override or str(manifest.get("mode", "copy"))
     local_only = bool(manifest.get("local_only", False))
     existing_skills = list(manifest.get("skills", []))
-    extra = sorted(set(add_skills or []))
+    traits = detect_repo_traits(repo_root)
+    requested_extra = list(add_skills or [])
+    if sync_recommended:
+        requested_extra.extend(traits["recommended_skills"])
+    extra = sorted(set(requested_extra))
     added_skills = [s for s in extra if s not in existing_skills]
     skills = sorted(set(existing_skills) | set(added_skills))
+    missing_recommended_skills = sorted(set(traits["recommended_skills"]) - set(skills))
     prev_version = str(manifest.get("kit_version", "unknown"))
 
     result = install_or_upgrade_skills(
@@ -104,7 +115,6 @@ def _upgrade_one(
     )
 
     if not dry_run:
-        traits = detect_repo_traits(repo_root)
         upsert_repo_index_wk(
             repo_root,
             mode=mode,
@@ -122,6 +132,7 @@ def _upgrade_one(
         "mode": mode,
         "dry_run": dry_run,
         "added_skills": added_skills,
+        "missing_recommended_skills": missing_recommended_skills,
         "actions": result["actions"],
         "conflicts": result["conflicts"],
     }
@@ -160,12 +171,29 @@ def run_upgrade(args: argparse.Namespace) -> int:
             for p in sorted(reg.get("projects", {}).keys())
             if not (args.prune and args.dry_run and p in stale_set)
         ]
-        results = [_upgrade_one(p, args.mode, args.dry_run, args.force, add_skills=add_skills) for p in projects]
+        results = [
+            _upgrade_one(
+                p,
+                args.mode,
+                args.dry_run,
+                args.force,
+                add_skills=add_skills,
+                sync_recommended=args.sync_recommended,
+            )
+            for p in projects
+        ]
         stale_count = sum(1 for r in results if r.get("status") == "stale")
         if stale_count > 0:
             print(
                 f"Note: {stale_count} stale registered project(s) no longer exist; "
                 "run 'wk upgrade --all --prune' or 'wk status --all --prune' to remove them.",
+                file=sys.stderr,
+            )
+        missing_rec_count = sum(1 for r in results if r.get("missing_recommended_skills"))
+        if missing_rec_count > 0:
+            print(
+                f"Note: {missing_rec_count} registered project(s) are missing recommended wk skills; "
+                "run 'wk upgrade --all --sync-recommended' to enable them.",
                 file=sys.stderr,
             )
         had_issue = any(not r.get("ok", False) for r in results)
@@ -176,7 +204,20 @@ def run_upgrade(args: argparse.Namespace) -> int:
         return 2 if had_issue else 0
 
     repo_root = Path(args.target).resolve()
-    res = _upgrade_one(repo_root, args.mode, args.dry_run, args.force, add_skills=add_skills)
+    res = _upgrade_one(
+        repo_root,
+        args.mode,
+        args.dry_run,
+        args.force,
+        add_skills=add_skills,
+        sync_recommended=args.sync_recommended,
+    )
+    if res.get("missing_recommended_skills"):
+        print(
+            f"Note: missing recommended wk skills {res['missing_recommended_skills']}; "
+            "run 'wk upgrade --sync-recommended' to enable them.",
+            file=sys.stderr,
+        )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     if "error" in res:
         return 1

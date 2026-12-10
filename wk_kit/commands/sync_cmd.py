@@ -54,13 +54,19 @@ def run_sync(args: argparse.Namespace) -> int:
         traits=traits,
     )
 
-    drift = inspect_project_status(repo_root)
+    drift = inspect_project_status(repo_root, traits=traits)
     warnings: list[str] = []
     if drift["status"] != "ok":
         warnings.append(
             f"Project wk skills status is '{drift['status']}' "
             f"(installed={drift['kit_version']}, latest={drift['latest_kit_version']}); "
             "run 'wk upgrade --dry-run' to inspect."
+        )
+    missing_rec = drift.get("missing_recommended_skills") or []
+    if missing_rec:
+        warnings.append(
+            f"Missing recommended wk skills {missing_rec}; "
+            "run 'wk upgrade --sync-recommended' to enable them."
         )
 
     bootstrap_check: dict[str, Any] = {"ran": False}

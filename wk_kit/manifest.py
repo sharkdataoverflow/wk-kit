@@ -12,6 +12,7 @@ from typing import Any
 
 from wk_kit import KIT_VERSION, MANIFEST_SCHEMA_VERSION
 from wk_kit.config import OVERRIDES_TEMPLATES_ROOT, SKILLS_TEMPLATES_ROOT, atomic_write_json
+from wk_kit.detect import detect_repo_traits
 
 MANIFEST_REL = Path(".agents") / "wk-manifest.json"
 EXCLUDE_START = "# >>> wk-kit managed local-only entries >>>"
@@ -270,8 +271,17 @@ def install_or_upgrade_skills(
     }
 
 
-def inspect_project_status(repo_root: Path) -> dict[str, Any]:
-    """Compute drift and per-file integrity status for an initialized repository."""
+def inspect_project_status(repo_root: Path, *, traits: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Compute drift, missing recommended skills, and per-file integrity status for an initialized repository.
+
+    Args:
+        repo_root: Repository root directory to inspect.
+        traits: Optional precomputed output from ``detect_repo_traits(repo_root)`` to avoid re-scanning.
+
+    Returns:
+        Structured status dictionary. ``status`` reflects manifest/file health only and stays ``'ok'``
+        when only ``missing_recommended_skills`` is non-empty.
+    """
     if not repo_root.is_dir():
         return {
             "repo": str(repo_root.resolve()),
@@ -345,6 +355,9 @@ def inspect_project_status(repo_root: Path) -> dict[str, Any]:
     elif has_outdated:
         overall = "outdated"
 
+    resolved_traits = traits if traits is not None else detect_repo_traits(repo_root)
+    missing_recommended_skills = sorted(set(resolved_traits["recommended_skills"]) - set(skills))
+
     return {
         "repo": str(repo_root.resolve()),
         "initialized": True,
@@ -354,5 +367,6 @@ def inspect_project_status(repo_root: Path) -> dict[str, Any]:
         "mode": mode,
         "local_only": bool(manifest.get("local_only", False)),
         "skills": skills,
+        "missing_recommended_skills": missing_recommended_skills,
         "files": file_states,
     }

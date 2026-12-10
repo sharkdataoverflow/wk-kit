@@ -318,6 +318,110 @@ class InitAndUpgradeTest(unittest.TestCase):
             ).stdout
             self.assertNotIn(".agents/", git_status)
 
+    def test_upgrade_sync_recommended_per_repo_traits_dry_run_and_status_hints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            env = {"WK_REGISTRY_PATH": str(tmp_path / "projects.json")}
+
+            py_repo = tmp_path / "legacy_py"
+            py_repo.mkdir()
+            init_git_repo(py_repo)
+            (py_repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+
+            cpp_repo = tmp_path / "legacy_cpp"
+            cpp_repo.mkdir()
+            init_git_repo(cpp_repo)
+            (cpp_repo / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.16)\n", encoding="utf-8")
+            (cpp_repo / "main.cc").write_text("int main() { return 0; }\n", encoding="utf-8")
+            subprocess.run(["git", "add", "CMakeLists.txt", "main.cc"], cwd=cpp_repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=cpp_repo, check=True)
+
+            # Initialize both with an older skill subset (missing wk-opti, wk-review, wk-ship; cpp also missing wk-audit-cpp)
+            p_py = run_wk(["init", str(py_repo), "--skip-bootstrap", "--skills", "wk-sync,wk-commit,wk-perf"], env)
+            self.assertEqual(p_py.returncode, 0, msg=p_py.stderr + p_py.stdout)
+
+            p_cpp = run_wk(
+                [
+                    "init",
+                    str(cpp_repo),
+                    "--mode",
+                    "symlink",
+                    "--local-only",
+                    "--skip-bootstrap",
+                    "--skills",
+                    "wk-sync,wk-commit,wk-perf",
+                ],
+                env,
+            )
+            self.assertEqual(p_cpp.returncode, 0, msg=p_cpp.stderr + p_cpp.stdout)
+
+            # wk status reports ok + missing_recommended_skills and emits stderr hint
+            p_st = run_wk(["status", str(py_repo)], env)
+            self.assertEqual(p_st.returncode, 0, msg=p_st.stderr + p_st.stdout)
+            st_py = json.loads(p_st.stdout)
+            self.assertEqual(st_py["status"], "ok")
+            self.assertEqual(st_py["missing_recommended_skills"], ["wk-opti", "wk-review", "wk-ship"])
+            self.assertIn("--sync-recommended", p_st.stderr)
+
+            # wk status --all hints batch sync
+            p_st_all = run_wk(["status", "--all"], env)
+            self.assertEqual(p_st_all.returncode, 0, msg=p_st_all.stderr + p_st_all.stdout)
+            self.assertIn("wk upgrade --all --sync-recommended", p_st_all.stderr)
+
+            # wk sync emits non-blocking warning about missing recommended skills
+            p_sync = run_wk(["sync", str(py_repo), "--skip-bootstrap-check"], env)
+            self.assertEqual(p_sync.returncode, 0, msg=p_sync.stderr + p_sync.stdout)
+            sync_data = json.loads(p_sync.stdout)
+            self.assertTrue(any("--sync-recommended" in w for w in sync_data["warnings"]))
+
+            # Plain upgrade without --sync-recommended leaves skill set intact and hints on stderr
+            p_plain = run_wk(["upgrade", str(py_repo)], env)
+            self.assertEqual(p_plain.returncode, 0, msg=p_plain.stderr + p_plain.stdout)
+            plain_res = json.loads(p_plain.stdout)
+            self.assertEqual(plain_res["added_skills"], [])
+            self.assertEqual(plain_res["missing_recommended_skills"], ["wk-opti", "wk-review", "wk-ship"])
+            self.assertIn("--sync-recommended", p_plain.stderr)
+            self.assertFalse((py_repo / ".agents/skills/wk-ship").exists())
+
+            # --all --sync-recommended --dry-run previews per-repo recommended skills without mutating disk
+            p_dry = run_wk(["upgrade", "--all", "--sync-recommended", "--dry-run"], env)
+            self.assertEqual(p_dry.returncode, 0, msg=p_dry.stderr + p_dry.stdout)
+            dry_by_repo = {item["repo"]: item for item in json.loads(p_dry.stdout)["results"]}
+            self.assertEqual(
+                dry_by_repo[str(py_repo.resolve())]["added_skills"],
+                ["wk-opti", "wk-review", "wk-ship"],
+            )
+            self.assertEqual(
+                dry_by_repo[str(cpp_repo.resolve())]["added_skills"],
+                ["wk-audit-cpp", "wk-opti", "wk-review", "wk-ship"],
+            )
+            self.assertFalse((py_repo / ".agents/skills/wk-ship").exists())
+            self.assertFalse((cpp_repo / ".agents/skills/wk-ship").exists())
+
+            # --all --sync-recommended materializes skills according to each repo's traits
+            p_all = run_wk(["upgrade", "--all", "--sync-recommended"], env)
+            self.assertEqual(p_all.returncode, 0, msg=p_all.stderr + p_all.stdout)
+            self.assertEqual(p_all.stderr, "")
+            by_repo = {item["repo"]: item for item in json.loads(p_all.stdout)["results"]}
+            self.assertEqual(by_repo[str(py_repo.resolve())]["missing_recommended_skills"], [])
+            self.assertEqual(by_repo[str(cpp_repo.resolve())]["missing_recommended_skills"], [])
+
+            self.assertTrue((py_repo / ".agents/skills/wk-ship/SKILL.md").is_file())
+            self.assertFalse((py_repo / ".agents/skills/wk-audit-cpp").exists())
+            self.assertTrue((cpp_repo / ".agents/skills/wk-ship").is_symlink())
+            self.assertTrue((cpp_repo / ".agents/skills/wk-audit-cpp").is_symlink())
+
+            exclude_text = (cpp_repo / ".git/info/exclude").read_text(encoding="utf-8")
+            self.assertIn(".agents/skills/wk-ship", exclude_text)
+            self.assertIn(".agents/skills/wk-audit-cpp", exclude_text)
+
+            # Re-running --all --sync-recommended is idempotent
+            p_again = run_wk(["upgrade", "--all", "--sync-recommended"], env)
+            self.assertEqual(p_again.returncode, 0, msg=p_again.stderr + p_again.stdout)
+            for item in json.loads(p_again.stdout)["results"]:
+                self.assertEqual(item["added_skills"], [])
+                self.assertEqual(item["missing_recommended_skills"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

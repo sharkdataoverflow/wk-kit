@@ -45,6 +45,13 @@ def run_status(args: argparse.Namespace) -> int:
                 "run 'wk status --all --prune' to remove them.",
                 file=sys.stderr,
             )
+        missing_rec_count = sum(1 for item in results if item.get("missing_recommended_skills"))
+        if missing_rec_count > 0:
+            print(
+                f"Note: {missing_rec_count} registered project(s) are missing recommended wk skills; "
+                "run 'wk upgrade --all --sync-recommended' to enable them.",
+                file=sys.stderr,
+            )
         payload: dict[str, Any] = {"count": len(results), "projects": results}
         if pruned is not None:
             payload["pruned"] = pruned
@@ -52,5 +59,11 @@ def run_status(args: argparse.Namespace) -> int:
         return 0
 
     status = inspect_project_status(Path(args.target).resolve())
+    if status.get("missing_recommended_skills"):
+        print(
+            f"Note: missing recommended wk skills {status['missing_recommended_skills']}; "
+            "run 'wk upgrade --sync-recommended' to enable them.",
+            file=sys.stderr,
+        )
     print(json.dumps(status, indent=2, ensure_ascii=False))
     return 0 if status.get("initialized") and status.get("status") != "corrupted-manifest" else 1
