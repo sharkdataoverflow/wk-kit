@@ -11,7 +11,7 @@
     "wk-ship",
     "wk-sync"
   ],
-  "updated_at": "2026-12-10T02:21:53Z",
+  "updated_at": "2026-12-10T06:08:26Z",
   "files": {
     ".agents/skills/wk-commit/SKILL.md": {
       "type": "file",
@@ -31,7 +31,7 @@
     },
     ".agents/skills/wk-ship/SKILL.md": {
       "type": "file",
-      "sha256": "5ab6e2c24ed63840ed944c84536f859cdf8b5aa11a5171f0b80a68ba28618e4c"
+      "sha256": "f2921ace3df501567c460643ed6ae25e5edcc70833ec775004a5686ffeb7547f"
     },
     ".agents/skills/wk-sync/SKILL.md": {
       "type": "file",

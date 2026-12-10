@@ -1,6 +1,6 @@
 ---
 name: wk-ship
-description: Run a post-coding quality pipeline on current uncommitted changes inside this wk-initialized repository: baseline verification, wk-opti minimal cleanup, governance-sync check, and independent read-only wk-review with a bounded fix-and-verify loop. Does not auto-commit (hand off to wk-commit after user confirmation). Do not use on clean working trees or for full-repo refactors/perf programs (use wk-perf/wk-audit-cpp).
+description: "Run a post-coding quality pipeline on current uncommitted changes inside this wk-initialized repository: baseline verification, wk-opti minimal cleanup, governance-sync check, and independent read-only wk-review with a bounded fix-and-verify loop. Does not auto-commit (hand off to wk-commit after user confirmation). Do not use on clean working trees or for full-repo refactors/perf programs (use wk-perf/wk-audit-cpp)."
 ---
 
 # wk-ship（写完代码一键收尾流水线：快检 → opti → 治理同步 → review 收敛）

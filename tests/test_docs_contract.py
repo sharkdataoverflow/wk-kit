@@ -192,9 +192,31 @@ class DocsContractTest(unittest.TestCase):
         skills_dir = REPO_ROOT / "wk_kit" / "templates" / "skills"
         for skill_dir in sorted(p for p in skills_dir.iterdir() if p.is_dir()):
             text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+            lines = text.splitlines()
+            self.assertGreaterEqual(len(lines), 4, msg=f"{skill_dir.name}: missing frontmatter")
+            self.assertEqual(lines[0], "---", msg=f"{skill_dir.name}: frontmatter must start with ---")
+            end_idx = lines.index("---", 1)
+            for line in lines[1:end_idx]:
+                if ":" not in line:
+                    continue
+                _, raw_val = line.split(":", 1)
+                val = raw_val.strip()
+                is_quoted = (len(val) >= 2) and (
+                    (val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")
+                )
+                if not is_quoted:
+                    self.assertNotIn(
+                        ": ",
+                        val,
+                        msg=f"{skill_dir.name}: unquoted YAML value contains ': ' -> {line}",
+                    )
+                    self.assertFalse(
+                        val.endswith(":"),
+                        msg=f"{skill_dir.name}: unquoted YAML value ends with ':' -> {line}",
+                    )
             self.assertIn(f"name: {skill_dir.name}", text)
             self.assertIn(".agents/wk-overrides/", text)
-            self.assertLessEqual(len(text.splitlines()), 80)
+            self.assertLessEqual(len(lines), 80)
 
 
 if __name__ == "__main__":
