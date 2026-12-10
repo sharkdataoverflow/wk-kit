@@ -95,7 +95,7 @@
     ],
     "tool_surfaces": [
       "wk CLI (init, upgrade, status, sync, audit, perf, validate, template)",
-      "Managed project skills in .agents/skills/ (wk-sync, wk-commit, wk-review, wk-perf, wk-opti)",
+      "Managed project skills in .agents/skills/ (wk-sync, wk-commit, wk-review, wk-perf, wk-opti, wk-ship)",
       "python3 -m unittest discover -s tests -v"
     ],
     "approval_sensitive_operations": [
@@ -122,6 +122,7 @@
       ".agents/skills/wk-opti/SKILL.md",
       ".agents/skills/wk-perf/SKILL.md",
       ".agents/skills/wk-review/SKILL.md",
+      ".agents/skills/wk-ship/SKILL.md",
       ".agents/skills/wk-sync/SKILL.md",
       ".agents/wk-overrides/README.md"
     ],
@@ -177,7 +178,7 @@
   ],
   "wk": {
     "schema_version": 1,
-    "kit_version": "0.3.0",
+    "kit_version": "0.4.0",
     "mode": "copy",
     "local_only": false,
     "enabled_skills": [
@@ -185,6 +186,7 @@
       "wk-opti",
       "wk-perf",
       "wk-review",
+      "wk-ship",
       "wk-sync"
     ],
     "paths": {

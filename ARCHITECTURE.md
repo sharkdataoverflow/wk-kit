@@ -45,7 +45,7 @@ Smallest useful reading path for future agents:
 - `wk_kit/engines/` — self-contained execution engines (`bootstrap/`, `audit/`, `perf/`)
 - `wk_kit/templates/` — packaged static templates for bootstrap governance docs, unified report/plan envelopes, overrides, and project skills
 - `tests/` — `unittest` suite covering docs contracts, preflight checks, init/upgrade hash protection, and end-to-end lifecycle
-- `.agents/` — managed project-local skills (`wk-commit`, `wk-opti`, `wk-perf`, `wk-review`, `wk-sync`), `.agents/wk-manifest.json`, and `.agents/wk-overrides/`
+- `.agents/` — managed project-local skills (`wk-commit`, `wk-opti`, `wk-perf`, `wk-review`, `wk-ship`, `wk-sync`), `.agents/wk-manifest.json`, and `.agents/wk-overrides/`
 - `docs/` — architecture, validation, task recipes, comment style, and generated index
 - `docs/plans/`, `docs/exec-plans/`, `docs/reports/` — local Git-ignored planning and evidence directories
 

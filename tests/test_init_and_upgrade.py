@@ -55,12 +55,13 @@ class InitAndUpgradeTest(unittest.TestCase):
             d1 = json.loads(p1.stdout)
             self.assertEqual(
                 d1["enabled_skills"],
-                ["wk-audit-cpp", "wk-commit", "wk-opti", "wk-perf", "wk-review", "wk-sync"],
+                ["wk-audit-cpp", "wk-commit", "wk-opti", "wk-perf", "wk-review", "wk-ship", "wk-sync"],
             )
             self.assertTrue((cpp_repo / ".agents/skills/wk-audit-cpp/SKILL.md").is_file())
             self.assertTrue((cpp_repo / ".agents/skills/wk-commit/SKILL.md").is_file())
             self.assertTrue((cpp_repo / ".agents/skills/wk-opti/SKILL.md").is_file())
             self.assertTrue((cpp_repo / ".agents/skills/wk-review/SKILL.md").is_file())
+            self.assertTrue((cpp_repo / ".agents/skills/wk-ship/SKILL.md").is_file())
             self.assertTrue((cpp_repo / ".agents/wk-manifest.json").is_file())
             self.assertTrue((cpp_repo / ".agents/wk-overrides/README.md").is_file())
             self.assertTrue((cpp_repo / "docs/reports/audit").is_dir())
@@ -76,7 +77,10 @@ class InitAndUpgradeTest(unittest.TestCase):
             p2 = run_wk(["init", str(py_repo), "--skip-bootstrap"], env)
             self.assertEqual(p2.returncode, 0, msg=p2.stderr + p2.stdout)
             d2 = json.loads(p2.stdout)
-            self.assertEqual(d2["enabled_skills"], ["wk-commit", "wk-opti", "wk-perf", "wk-review", "wk-sync"])
+            self.assertEqual(
+                d2["enabled_skills"],
+                ["wk-commit", "wk-opti", "wk-perf", "wk-review", "wk-ship", "wk-sync"],
+            )
             self.assertFalse((py_repo / ".agents/skills/wk-audit-cpp").exists())
             idx = json.loads((py_repo / "docs/generated/repo-index.json").read_text(encoding="utf-8"))
             self.assertEqual(idx["wk"]["perf"]["default_build_mode"], "interpreted")
@@ -105,12 +109,14 @@ class InitAndUpgradeTest(unittest.TestCase):
             self.assertTrue((repo / ".agents/skills/wk-opti").is_symlink())
             self.assertTrue((repo / ".agents/skills/wk-perf").is_symlink())
             self.assertTrue((repo / ".agents/skills/wk-review").is_symlink())
+            self.assertTrue((repo / ".agents/skills/wk-ship").is_symlink())
             self.assertTrue((repo / ".agents/skills/wk-sync").is_symlink())
 
             exclude_text = (repo / ".git/info/exclude").read_text(encoding="utf-8")
             self.assertIn(".agents/skills/wk-opti", exclude_text)
             self.assertIn(".agents/skills/wk-perf", exclude_text)
             self.assertIn(".agents/skills/wk-review", exclude_text)
+            self.assertIn(".agents/skills/wk-ship", exclude_text)
             self.assertIn(".agents/wk-manifest.json", exclude_text)
 
             git_status = subprocess.run(

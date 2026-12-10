@@ -82,7 +82,7 @@ def detect_repo_traits(repo_root: Path) -> dict[str, Any]:
     if languages == {"python"} or languages == {"javascript"}:
         default_build_mode = "interpreted"
 
-    recommended_skills = ["wk-sync", "wk-commit", "wk-review", "wk-perf", "wk-opti"]
+    recommended_skills = ["wk-sync", "wk-commit", "wk-review", "wk-perf", "wk-opti", "wk-ship"]
     if has_cpp:
         recommended_skills.append("wk-audit-cpp")
 
