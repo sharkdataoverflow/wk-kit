@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import Any
 
-from wk_kit.config import load_repo_index, make_run_id, resolve_engine_script
+from wk_kit.config import get_wk_cfg, make_run_id, resolve_engine_script
 
 
 def register_parser(subparsers: Any) -> None:
@@ -48,10 +48,9 @@ def register_parser(subparsers: Any) -> None:
     cmp_p.set_defaults(handler=run_perf_compare)
 
 
-def _perf_run_dir(repo_root: Path, run_id: str) -> Path:
-    index = load_repo_index(repo_root)
-    wk_cfg = index.get("wk", {}) if isinstance(index.get("wk"), dict) else {}
-    paths_cfg = wk_cfg.get("paths", {}) if isinstance(wk_cfg.get("paths"), dict) else {}
+def _perf_run_dir(repo_root: Path, run_id: str, wk_cfg: dict[str, Any] | None = None) -> Path:
+    cfg = wk_cfg if wk_cfg is not None else get_wk_cfg(repo_root)
+    paths_cfg = cfg.get("paths", {}) if isinstance(cfg.get("paths"), dict) else {}
     reports_root = paths_cfg.get("reports_root", "docs/reports")
     return (repo_root / reports_root / "perf" / run_id).resolve()
 
@@ -63,12 +62,11 @@ def run_perf_bench(args: argparse.Namespace) -> int:
         print(f"Error: perf engine run_bench.py not found: {script}", file=sys.stderr)
         return 1
 
-    index = load_repo_index(repo_root)
-    wk_cfg = index.get("wk", {}) if isinstance(index.get("wk"), dict) else {}
+    wk_cfg = get_wk_cfg(repo_root)
     perf_cfg = wk_cfg.get("perf", {}) if isinstance(wk_cfg.get("perf"), dict) else {}
 
     run_id = args.run_id or make_run_id(repo_root)
-    run_dir = _perf_run_dir(repo_root, run_id)
+    run_dir = _perf_run_dir(repo_root, run_id, wk_cfg=wk_cfg)
     out_json = Path(args.output).resolve() if args.output else (run_dir / f"{args.label}.json")
     build_mode = args.build_mode or perf_cfg.get("default_build_mode", "release")
 

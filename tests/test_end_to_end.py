@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -342,23 +344,24 @@ wk perf compare --run-id {run_id} --primary latency_ms
                 encoding="utf-8",
             )
             out_dir = tmp_path / "audit_out"
-            rc = rsa.main(
-                [
-                    "--root",
-                    str(repo),
-                    "--compile-db",
-                    str(compile_db),
-                    "--output",
-                    str(out_dir),
-                    "--output-exact",
-                    "--commit",
-                    second_sha,
-                    "--profile",
-                    "performance",
-                    "--skip-cppcheck",
-                    "--manifest-only",
-                ]
-            )
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc = rsa.main(
+                    [
+                        "--root",
+                        str(repo),
+                        "--compile-db",
+                        str(compile_db),
+                        "--output",
+                        str(out_dir),
+                        "--output-exact",
+                        "--commit",
+                        second_sha,
+                        "--profile",
+                        "performance",
+                        "--skip-cppcheck",
+                        "--manifest-only",
+                    ]
+                )
             self.assertEqual(rc, 0)
             manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["commit"], second_sha)
@@ -434,21 +437,22 @@ wk perf compare --run-id {run_id} --primary latency_ms
                 encoding="utf-8",
             )
             hdr_out = tmp_path / "hdr_out"
-            rc_hdr = rsa.main(
-                [
-                    "--root",
-                    str(repo),
-                    "--compile-db",
-                    str(compile_db),
-                    "--output",
-                    str(hdr_out),
-                    "--output-exact",
-                    "--commit",
-                    header_sha,
-                    "--skip-cppcheck",
-                    "--manifest-only",
-                ]
-            )
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc_hdr = rsa.main(
+                    [
+                        "--root",
+                        str(repo),
+                        "--compile-db",
+                        str(compile_db),
+                        "--output",
+                        str(hdr_out),
+                        "--output-exact",
+                        "--commit",
+                        header_sha,
+                        "--skip-cppcheck",
+                        "--manifest-only",
+                    ]
+                )
             self.assertEqual(rc_hdr, 0)
             hdr_manifest = json.loads((hdr_out / "manifest.json").read_text(encoding="utf-8"))
             self.assertTrue(hdr_manifest["header_only_changes_warning"])
@@ -474,20 +478,21 @@ wk perf compare --run-id {run_id} --primary latency_ms
                 p_bad = run_wk(["audit", "--root", str(repo), f"--commit={bad_rev}", "--dry-run"], env)
                 self.assertEqual(p_bad.returncode, 1, msg=p_bad.stderr + p_bad.stdout)
 
-            rc_empty = rsa.main(
-                [
-                    "--root",
-                    str(repo),
-                    "--compile-db",
-                    str(compile_db),
-                    "--output",
-                    str(tmp_path / "empty_out"),
-                    "--output-exact",
-                    "--commit",
-                    "",
-                    "--manifest-only",
-                ]
-            )
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc_empty = rsa.main(
+                    [
+                        "--root",
+                        str(repo),
+                        "--compile-db",
+                        str(compile_db),
+                        "--output",
+                        str(tmp_path / "empty_out"),
+                        "--output-exact",
+                        "--commit",
+                        "",
+                        "--manifest-only",
+                    ]
+                )
             self.assertEqual(rc_empty, 2)
 
             p_empty_both = run_wk(

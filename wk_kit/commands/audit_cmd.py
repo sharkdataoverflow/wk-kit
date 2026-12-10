@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from typing import Any
 
-from wk_kit.config import load_repo_index, resolve_engine_script
+from wk_kit.config import get_wk_cfg, resolve_engine_script
 
 
 def register_parser(subparsers: Any) -> None:
@@ -31,8 +33,7 @@ def register_parser(subparsers: Any) -> None:
 
 def build_audit_command(args: argparse.Namespace) -> tuple[list[str], Path, Path]:
     repo_root = Path(args.root).resolve()
-    index = load_repo_index(repo_root)
-    wk_cfg = index.get("wk", {}) if isinstance(index.get("wk"), dict) else {}
+    wk_cfg = get_wk_cfg(repo_root)
     audit_cfg = wk_cfg.get("audit", {}) if isinstance(wk_cfg.get("audit"), dict) else {}
     paths_cfg = wk_cfg.get("paths", {}) if isinstance(wk_cfg.get("paths"), dict) else {}
 
@@ -93,36 +94,56 @@ def run_audit(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     if args.dry_run:
-        print(" ".join(cmd))
+        print(shlex.join(cmd))
         return 0
     if not script.is_file():
         print(f"Error: audit engine script not found: {script}", file=sys.stderr)
         return 1
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(cmd, check=False)
+    if args.baseline:
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, text=True, check=False)
+        if proc.stdout:
+            sys.stdout.write(proc.stdout)
+    else:
+        proc = subprocess.run(cmd, check=False)
+
     if proc.returncode not in (0, 2):
         return proc.returncode
 
     if args.baseline:
+        # Early validation failures exit 2 with diagnostics on stderr and no JSON on stdout.
+        if proc.returncode == 2 and not (proc.stdout or "").strip():
+            return proc.returncode
         compare_script = resolve_engine_script("audit", "compare_baseline.py")
-        if compare_script.is_file():
-            run_dirs = sorted(p for p in out_dir.iterdir() if p.is_dir())
-            if run_dirs:
-                latest = run_dirs[-1]
-                findings = latest / "analyzer-findings.json"
-                if findings.is_file():
-                    subprocess.run(
-                        [
-                            sys.executable,
-                            str(compare_script),
-                            "--findings",
-                            str(findings),
-                            "--baseline",
-                            str(args.baseline),
-                            "--output",
-                            str(latest / "baseline-diff.json"),
-                        ],
-                        check=False,
-                    )
+        if not compare_script.is_file():
+            print(f"Error: baseline comparison script not found: {compare_script}", file=sys.stderr)
+            return 1
+        findings_path: Path | None = None
+        try:
+            summary = json.loads(proc.stdout or "")
+            raw_findings = summary.get("artifacts", {}).get("analyzer_findings") if isinstance(summary, dict) else None
+            if isinstance(raw_findings, str) and raw_findings:
+                findings_path = Path(raw_findings)
+        except json.JSONDecodeError as exc:
+            print(f"Error: failed to parse audit engine JSON output for baseline comparison: {exc}", file=sys.stderr)
+            return 1
+        if findings_path is None or not findings_path.is_file():
+            print("Error: audit engine did not produce analyzer-findings.json for baseline comparison.", file=sys.stderr)
+            return 1
+        cmp_proc = subprocess.run(
+            [
+                sys.executable,
+                str(compare_script),
+                "--findings",
+                str(findings_path),
+                "--baseline",
+                str(args.baseline),
+                "--output",
+                str(findings_path.parent / "baseline-diff.json"),
+            ],
+            check=False,
+        )
+        if cmp_proc.returncode != 0:
+            return cmp_proc.returncode
     return proc.returncode

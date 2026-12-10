@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import statistics
 import subprocess
 import sys
@@ -254,17 +255,40 @@ def collect_git_info(repo_root: Path) -> dict[str, Any]:
 def execute_once(cmd: str, cwd: Path, timeout: float) -> tuple[int, str, str, float]:
     """Run the benchmark shell command once and measure wall-clock duration in milliseconds."""
     start = time.perf_counter()
-    proc = subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        shell=True,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+    popen_kwargs: dict[str, Any] = {
+        "cwd": str(cwd),
+        "shell": True,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+    }
+    use_process_group = os.name != "nt" and hasattr(os, "killpg")
+    if use_process_group:
+        popen_kwargs["start_new_session"] = True
+
+    proc = subprocess.Popen(cmd, **popen_kwargs)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except BaseException:
+        # Kill the entire process group on timeout or interrupt so shell children do not survive.
+        if use_process_group:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            proc.kill()
+        try:
+            proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            if proc.stdout:
+                proc.stdout.close()
+            if proc.stderr:
+                proc.stderr.close()
+            proc.wait()
+        raise
     wall_ms = (time.perf_counter() - start) * 1000.0
-    return proc.returncode, proc.stdout, proc.stderr, wall_ms
+    return proc.returncode, stdout, stderr, wall_ms
 
 
 def build_parser() -> argparse.ArgumentParser:

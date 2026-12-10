@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 from typing import Any
 
 from wk_kit import KIT_VERSION, REPO_INDEX_WK_SCHEMA_VERSION
@@ -35,22 +36,64 @@ def get_registry_path() -> Path:
     return (Path.home() / ".config" / "wk-kit" / "projects.json").resolve()
 
 
+def atomic_write_json(path: Path, payload: Any, *, mode: int | None = None) -> None:
+    """Atomically write JSON to path via a sibling temp file and os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(serialized)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if mode is not None:
+            try:
+                os.chmod(tmp_path, mode)
+            except OSError:
+                pass
+        elif path.exists():
+            try:
+                os.chmod(tmp_path, path.stat().st_mode & 0o777)
+            except OSError:
+                pass
+        elif os.name != "nt":
+            try:
+                cur_umask = os.umask(0o022)
+                os.umask(cur_umask)
+                os.chmod(tmp_path, 0o666 & ~cur_umask)
+            except OSError:
+                pass
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
 def load_registry() -> dict[str, Any]:
     path = get_registry_path()
     if not path.is_file():
         return {"schema_version": 1, "projects": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("projects"), dict):
-            return data
-    except (OSError, json.JSONDecodeError):
-        pass
-    return {"schema_version": 1, "projects": {}}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Corrupted project registry JSON at {path}: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("projects"), dict):
+        raise ValueError(f"Invalid project registry structure at {path}: expected object with 'projects' mapping.")
+    return data
+
+
+def save_registry(reg: dict[str, Any]) -> Path:
+    """Atomically persist the local project registry with user-only permissions."""
+    path = get_registry_path()
+    atomic_write_json(path, reg, mode=0o600)
+    return path
 
 
 def register_project(repo_root: Path, mode: str, skills: list[str], local_only: bool) -> None:
-    path = get_registry_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     reg = load_registry()
     reg["projects"][str(repo_root.resolve())] = {
         "kit_version": KIT_VERSION,
@@ -59,7 +102,19 @@ def register_project(repo_root: Path, mode: str, skills: list[str], local_only: 
         "skills": sorted(skills),
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
-    path.write_text(json.dumps(reg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    save_registry(reg)
+
+
+def prune_stale_projects(*, dry_run: bool = False) -> list[str]:
+    """Remove registered project entries whose directories no longer exist."""
+    reg = load_registry()
+    projects = reg.get("projects", {})
+    stale = sorted(p for p in projects.keys() if not Path(p).is_dir())
+    if stale and not dry_run:
+        for key in stale:
+            projects.pop(key, None)
+        save_registry(reg)
+    return stale
 
 
 def get_git_head(repo_root: Path) -> str | None:
@@ -94,9 +149,17 @@ def load_repo_index(repo_root: Path) -> dict[str, Any]:
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Corrupted repo-index JSON at {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid repo-index JSON at {path}: expected top-level object.")
+    return data
+
+
+def get_wk_cfg(repo_root: Path) -> dict[str, Any]:
+    """Return the 'wk' configuration block from docs/generated/repo-index.json, or an empty dict."""
+    wk_cfg = load_repo_index(repo_root).get("wk")
+    return wk_cfg if isinstance(wk_cfg, dict) else {}
 
 
 def upsert_repo_index_wk(
@@ -155,5 +218,5 @@ def upsert_repo_index_wk(
         "perf": perf_block,
     }
 
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_json(path, data)
     return path

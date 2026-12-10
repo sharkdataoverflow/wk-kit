@@ -70,7 +70,16 @@ def _run_bootstrap_scaffold(repo_root: Path, dry_run: bool) -> dict[str, Any]:
     if dry_run:
         cmd.append("--dry-run")
     cmd.append(str(repo_root))
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {
+            "ran": True,
+            "script": str(script),
+            "returncode": 1,
+            "stdout": [],
+            "stderr": f"bootstrap scaffold failed: {exc}",
+        }
     return {
         "ran": True,
         "script": str(script),

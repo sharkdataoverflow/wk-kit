@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -49,20 +50,30 @@ def detect_repo_traits(repo_root: Path) -> dict[str, Any]:
             has_benchmarks = True
             break
 
-    # Bounded shallow walk (depth <= 3, max 400 files) for C/C++ files and benchmark files
+    # Bounded shallow walk (depth <= 3, max 400 files) with in-place directory pruning
     scanned = 0
-    for path in repo_root.rglob("*"):
+    for dirpath, dirnames, filenames in os.walk(repo_root):
         if scanned >= 400:
             break
+        cur_dir = Path(dirpath)
         try:
-            rel = path.relative_to(repo_root)
+            rel_dir = cur_dir.relative_to(repo_root)
         except ValueError:
+            dirnames[:] = []
             continue
-        if len(rel.parts) > 3:
-            continue
-        if any(part in SKIP_DIRS for part in rel.parts):
-            continue
-        if path.is_file():
+        dir_depth = len(rel_dir.parts)
+        if dir_depth >= 2:
+            # Files inside children of depth-2 directories have len(rel.parts) >= 4.
+            dirnames[:] = []
+        else:
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+
+        for name in sorted(filenames):
+            if scanned >= 400:
+                break
+            path = cur_dir / name
+            if not path.is_file():
+                continue
             scanned += 1
             suffix = path.suffix.lower()
             if suffix in CPP_EXTENSIONS:
@@ -74,7 +85,7 @@ def detect_repo_traits(repo_root: Path) -> dict[str, Any]:
                 languages.add("go")
             elif suffix == ".rs":
                 languages.add("rust")
-            lower_name = path.name.lower()
+            lower_name = name.lower()
             if "bench" in lower_name or lower_name.startswith("perf_"):
                 has_benchmarks = True
 

@@ -67,18 +67,27 @@ def run_sync(args: argparse.Namespace) -> int:
     if not args.skip_bootstrap_check:
         checker = resolve_engine_script("bootstrap", "check_bootstrap.py")
         if checker.is_file():
-            proc = subprocess.run(
-                [sys.executable, str(checker), str(repo_root)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            bootstrap_check = {
-                "ran": True,
-                "returncode": proc.returncode,
-                "output": proc.stdout.strip().splitlines()[-20:],
-                "stderr": proc.stderr.strip(),
-            }
+            try:
+                proc = subprocess.run(
+                    [sys.executable, str(checker), str(repo_root)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=False,
+                )
+                bootstrap_check = {
+                    "ran": True,
+                    "returncode": proc.returncode,
+                    "output": proc.stdout.strip().splitlines(),
+                    "stderr": proc.stderr.strip(),
+                }
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                bootstrap_check = {
+                    "ran": True,
+                    "returncode": 1,
+                    "output": [],
+                    "stderr": f"bootstrap check failed: {exc}",
+                }
         else:
             bootstrap_check = {"ran": False, "reason": f"checker not found: {checker}"}
 

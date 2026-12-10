@@ -8,7 +8,14 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from wk_kit.config import ALL_PROJECT_SKILLS, load_registry, register_project, upsert_repo_index_wk
+from wk_kit.config import (
+    ALL_PROJECT_SKILLS,
+    load_registry,
+    load_repo_index,
+    prune_stale_projects,
+    register_project,
+    upsert_repo_index_wk,
+)
 from wk_kit.detect import detect_repo_traits
 from wk_kit.manifest import install_or_upgrade_skills, load_manifest
 
@@ -33,6 +40,11 @@ def register_parser(subparsers: Any) -> None:
     )
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files.")
     parser.add_argument("--force", action="store_true", help="Overwrite locally modified managed files.")
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="Remove stale (non-existent) project entries from the local registry (requires --all).",
+    )
     parser.set_defaults(handler=run_upgrade)
 
 
@@ -44,10 +56,35 @@ def _upgrade_one(
     add_skills: list[str] | None = None,
 ) -> dict[str, Any]:
     if not repo_root.is_dir():
-        return {"repo": str(repo_root), "ok": False, "error": "directory does not exist"}
-    manifest = load_manifest(repo_root)
+        return {
+            "repo": str(repo_root),
+            "ok": False,
+            "status": "stale",
+            "error": "directory does not exist (stale registry entry)",
+        }
+    try:
+        manifest = load_manifest(repo_root)
+    except ValueError as exc:
+        return {
+            "repo": str(repo_root),
+            "ok": False,
+            "status": "corrupted-manifest",
+            "error": str(exc),
+        }
     if not manifest:
         return {"repo": str(repo_root), "ok": False, "error": "not initialized (missing .agents/wk-manifest.json)"}
+
+    # Pre-validate repo-index.json before mutating skills/manifest so --all stays isolated on corrupted repos.
+    if not dry_run:
+        try:
+            load_repo_index(repo_root)
+        except ValueError as exc:
+            return {
+                "repo": str(repo_root),
+                "ok": False,
+                "status": "corrupted-repo-index",
+                "error": str(exc),
+            }
 
     mode = mode_override or str(manifest.get("mode", "copy"))
     local_only = bool(manifest.get("local_only", False))
@@ -108,12 +145,34 @@ def run_upgrade(args: argparse.Namespace) -> int:
             )
             return 1
 
+    if args.prune and not args.all:
+        print("Error: --prune requires --all.", file=sys.stderr)
+        return 1
+
     if args.all:
+        pruned: list[str] | None = None
+        if args.prune:
+            pruned = prune_stale_projects(dry_run=args.dry_run)
         reg = load_registry()
-        projects = [Path(p) for p in sorted(reg.get("projects", {}).keys())]
+        stale_set = set(pruned or [])
+        projects = [
+            Path(p)
+            for p in sorted(reg.get("projects", {}).keys())
+            if not (args.prune and args.dry_run and p in stale_set)
+        ]
         results = [_upgrade_one(p, args.mode, args.dry_run, args.force, add_skills=add_skills) for p in projects]
+        stale_count = sum(1 for r in results if r.get("status") == "stale")
+        if stale_count > 0:
+            print(
+                f"Note: {stale_count} stale registered project(s) no longer exist; "
+                "run 'wk upgrade --all --prune' or 'wk status --all --prune' to remove them.",
+                file=sys.stderr,
+            )
         had_issue = any(not r.get("ok", False) for r in results)
-        print(json.dumps({"count": len(results), "results": results}, indent=2, ensure_ascii=False))
+        payload: dict[str, Any] = {"count": len(results), "results": results}
+        if pruned is not None:
+            payload["would_prune" if args.dry_run else "pruned"] = pruned
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 2 if had_issue else 0
 
     repo_root = Path(args.target).resolve()

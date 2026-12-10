@@ -11,7 +11,7 @@ import shutil
 from typing import Any
 
 from wk_kit import KIT_VERSION, MANIFEST_SCHEMA_VERSION
-from wk_kit.config import OVERRIDES_TEMPLATES_ROOT, SKILLS_TEMPLATES_ROOT
+from wk_kit.config import OVERRIDES_TEMPLATES_ROOT, SKILLS_TEMPLATES_ROOT, atomic_write_json
 
 MANIFEST_REL = Path(".agents") / "wk-manifest.json"
 EXCLUDE_START = "# >>> wk-kit managed local-only entries >>>"
@@ -36,15 +36,16 @@ def load_manifest(repo_root: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, json.JSONDecodeError):
-        return None
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Corrupted manifest JSON at {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid manifest JSON at {path}: expected top-level object.")
+    return data
 
 
 def save_manifest(repo_root: Path, payload: dict[str, Any]) -> Path:
     path = manifest_path(repo_root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_json(path, payload)
     return path
 
 
@@ -92,6 +93,33 @@ def update_git_info_exclude(repo_root: Path, entries: list[str]) -> bool:
     return True
 
 
+def _classify_copy_file_state(dst: Path, latest_hash: str, prev_hash: str | None) -> str:
+    """Classify a copy-mode managed file as missing, symlink, ok, outdated, or modified."""
+    if dst.is_symlink():
+        return "symlink"
+    if not dst.exists():
+        return "missing"
+    cur_hash = sha256_file(dst)
+    if cur_hash == latest_hash:
+        return "ok"
+    if prev_hash is not None and cur_hash == prev_hash:
+        return "outdated"
+    return "modified"
+
+
+def _classify_symlink_state(dst: Path, expected_src: Path) -> str:
+    """Classify a symlink-mode skill directory as missing, non-symlink, broken-symlink, outdated-symlink, or ok."""
+    if not dst.exists() and not dst.is_symlink():
+        return "missing"
+    if not dst.is_symlink():
+        return "non-symlink"
+    if not dst.exists():
+        return "broken-symlink"
+    current_target = Path(os.readlink(dst))
+    resolved = (dst.parent / current_target).resolve() if not current_target.is_absolute() else current_target.resolve()
+    return "ok" if resolved == expected_src.resolve() else "outdated-symlink"
+
+
 def install_or_upgrade_skills(
     repo_root: Path,
     skills: list[str],
@@ -120,17 +148,15 @@ def install_or_upgrade_skills(
             target_dir = repo_root / ".agents" / "skills" / skill
             rel_key = (Path(".agents") / "skills" / skill).as_posix()
 
-            if target_dir.is_symlink():
-                current_target = Path(os.readlink(target_dir))
-                resolved = (target_dir.parent / current_target).resolve() if not current_target.is_absolute() else current_target.resolve()
-                if resolved == src_dir:
-                    actions.append({"path": rel_key, "action": "unchanged", "detail": "symlink already up to date"})
-                else:
-                    actions.append({"path": rel_key, "action": "update", "detail": f"relink -> {src_dir}"})
-                    if not dry_run:
-                        target_dir.unlink()
-                        target_dir.symlink_to(src_dir)
-            elif target_dir.exists():
+            state = _classify_symlink_state(target_dir, src_dir)
+            if state == "ok":
+                actions.append({"path": rel_key, "action": "unchanged", "detail": "symlink already up to date"})
+            elif state in {"outdated-symlink", "broken-symlink"}:
+                actions.append({"path": rel_key, "action": "update", "detail": f"relink -> {src_dir}"})
+                if not dry_run:
+                    target_dir.unlink()
+                    target_dir.symlink_to(src_dir)
+            elif state == "non-symlink":
                 if not force:
                     conflicts.append(f"{rel_key}: exists as regular directory; re-run with --force to replace with symlink")
                     actions.append({"path": rel_key, "action": "conflict", "detail": "existing non-symlink directory"})
@@ -166,7 +192,8 @@ def install_or_upgrade_skills(
             prev_entry = old_files.get(rel_path, {})
             prev_hash = prev_entry.get("sha256") if isinstance(prev_entry, dict) else None
 
-            if dst_file.is_symlink():
+            state = _classify_copy_file_state(dst_file, new_hash, prev_hash)
+            if state == "symlink":
                 if not force:
                     conflicts.append(f"{rel_path}: currently a symlink; re-run with --force to convert to copy")
                     actions.append({"path": rel_path, "action": "conflict", "detail": "existing symlink"})
@@ -179,7 +206,7 @@ def install_or_upgrade_skills(
                 new_files_record[rel_path] = {"type": "file", "sha256": new_hash}
                 continue
 
-            if not dst_file.exists():
+            if state == "missing":
                 actions.append({"path": rel_path, "action": "create", "detail": "new managed file"})
                 if not dry_run:
                     dst_file.parent.mkdir(parents=True, exist_ok=True)
@@ -187,11 +214,10 @@ def install_or_upgrade_skills(
                 new_files_record[rel_path] = {"type": "file", "sha256": new_hash}
                 continue
 
-            cur_hash = sha256_file(dst_file)
-            if cur_hash == new_hash:
+            if state == "ok":
                 actions.append({"path": rel_path, "action": "unchanged", "detail": "up to date"})
                 new_files_record[rel_path] = {"type": "file", "sha256": new_hash}
-            elif prev_hash is not None and cur_hash == prev_hash:
+            elif state == "outdated":
                 actions.append({"path": rel_path, "action": "update", "detail": "clean managed upgrade"})
                 if not dry_run:
                     shutil.copy2(src_file, dst_file)
@@ -246,7 +272,23 @@ def install_or_upgrade_skills(
 
 def inspect_project_status(repo_root: Path) -> dict[str, Any]:
     """Compute drift and per-file integrity status for an initialized repository."""
-    manifest = load_manifest(repo_root)
+    if not repo_root.is_dir():
+        return {
+            "repo": str(repo_root.resolve()),
+            "initialized": False,
+            "status": "stale",
+            "error": "repository directory does not exist",
+        }
+
+    try:
+        manifest = load_manifest(repo_root)
+    except ValueError as exc:
+        return {
+            "repo": str(repo_root.resolve()),
+            "initialized": True,
+            "status": "corrupted-manifest",
+            "error": str(exc),
+        }
     if not manifest:
         return {
             "repo": str(repo_root.resolve()),
@@ -269,20 +311,14 @@ def inspect_project_status(repo_root: Path) -> dict[str, Any]:
             rel_key = (Path(".agents") / "skills" / skill).as_posix()
             dst = repo_root / rel_key
             expected = (SKILLS_TEMPLATES_ROOT / skill).resolve()
-            if not dst.exists() and not dst.is_symlink():
+            state = _classify_symlink_state(dst, expected)
+            if state in {"missing", "broken-symlink"}:
                 has_missing = True
-                file_states.append({"path": rel_key, "state": "missing"})
-            elif not dst.is_symlink():
+            elif state == "non-symlink":
                 has_modified = True
-                file_states.append({"path": rel_key, "state": "non-symlink"})
-            elif not dst.exists():
-                has_missing = True
-                file_states.append({"path": rel_key, "state": "broken-symlink"})
-            elif dst.resolve() != expected:
+            elif state == "outdated-symlink":
                 has_outdated = True
-                file_states.append({"path": rel_key, "state": "outdated-symlink"})
-            else:
-                file_states.append({"path": rel_key, "state": "ok"})
+            file_states.append({"path": rel_key, "state": state})
     else:
         try:
             managed = expected_managed_files(skills)
@@ -292,19 +328,14 @@ def inspect_project_status(repo_root: Path) -> dict[str, Any]:
             dst = repo_root / rel_path
             latest_hash = sha256_file(src_file)
             prev_hash = recorded_files.get(rel_path, {}).get("sha256")
-            if not dst.exists():
+            state = _classify_copy_file_state(dst, latest_hash, prev_hash)
+            if state == "missing":
                 has_missing = True
-                file_states.append({"path": rel_path, "state": "missing"})
-            else:
-                cur_hash = sha256_file(dst)
-                if cur_hash == latest_hash:
-                    file_states.append({"path": rel_path, "state": "ok"})
-                elif prev_hash is not None and cur_hash == prev_hash:
-                    has_outdated = True
-                    file_states.append({"path": rel_path, "state": "outdated"})
-                else:
-                    has_modified = True
-                    file_states.append({"path": rel_path, "state": "modified"})
+            elif state == "outdated":
+                has_outdated = True
+            elif state in {"modified", "symlink"}:
+                has_modified = True
+            file_states.append({"path": rel_path, "state": state})
 
     overall = "ok"
     if has_missing:

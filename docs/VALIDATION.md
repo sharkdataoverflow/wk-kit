@@ -23,6 +23,9 @@ affected:
 python3 -m unittest tests.test_docs_contract -v
 python3 -m unittest tests.test_preflight -v
 python3 -m unittest tests.test_init_and_upgrade -v
+python3 -m unittest tests.test_robustness -v
+python3 -m unittest tests.test_perf_engines -v
+python3 -m unittest tests.test_commands_and_contracts -v
 python3 -m unittest tests.test_end_to_end -v
 ```
 
