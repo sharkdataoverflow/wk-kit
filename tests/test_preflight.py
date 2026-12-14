@@ -107,6 +107,39 @@ class PreflightUnitTest(unittest.TestCase):
             self.assertEqual(strict["status"], "error")
             self.assertEqual(len(strict["errors"]), 3)
 
+    def test_pi_flow_checks_recommended_pi_binary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            fake_ver = lambda _p, name: {
+                "python3": "Python 3.11.0",
+                "git": "git version 2.40.0",
+                "bash": "GNU bash, version 5.1.8",
+                "pi": "0.1.0",
+            }.get(name, "")
+
+            missing = run_preflight_checks(
+                repo,
+                ["wk-sync", "wk-pi-flow"],
+                {"build_systems": []},
+                strict=False,
+                which_fn=lambda name: None if name == "pi" else f"/usr/bin/{name}",
+                version_probe_fn=fake_ver,
+            )
+            self.assertTrue(missing["ok"])
+            self.assertEqual(missing["status"], "warn")
+            self.assertEqual(missing["missing_recommended"], ["pi"])
+
+            present = run_preflight_checks(
+                repo,
+                ["wk-sync", "wk-pi-flow"],
+                {"build_systems": []},
+                strict=True,
+                which_fn=lambda name: f"/usr/bin/{name}",
+                version_probe_fn=fake_ver,
+            )
+            self.assertTrue(present["ok"])
+            self.assertEqual(present["status"], "ok")
+
     def test_wk_init_includes_preflight_and_respects_skip_tool_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

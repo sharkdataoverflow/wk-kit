@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-KIT_VERSION = "0.4.0"
+KIT_VERSION = "0.5.0"
 __version__ = KIT_VERSION
 DOC_SCHEMA_VERSION = 1
 MANIFEST_SCHEMA_VERSION = 1

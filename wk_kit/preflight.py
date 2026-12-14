@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 import shutil
@@ -128,6 +129,16 @@ def build_tool_requirements(
                 )
             )
 
+    if "wk-pi-flow" in enabled_skills:
+        reqs.append(
+            ToolRequirement(
+                name="pi",
+                level="recommended",
+                min_version=None,
+                purpose="wk-pi-flow 委托原版 pi CLI 实施与验证",
+            )
+        )
+
     if (repo_root / ".clang-format").is_file():
         reqs.append(
             ToolRequirement(
@@ -141,6 +152,18 @@ def build_tool_requirements(
     return reqs
 
 
+def _default_which(name: str) -> str | None:
+    """Resolve binary from PATH, with `~/.local/bin/pi` fallback for `pi`."""
+    found = shutil.which(name)
+    if found:
+        return found
+    if name == "pi":
+        fallback = Path.home() / ".local" / "bin" / "pi"
+        if fallback.is_file() and os.access(fallback, os.X_OK):
+            return str(fallback)
+    return None
+
+
 def run_preflight_checks(
     repo_root: Path,
     enabled_skills: list[str],
@@ -148,7 +171,7 @@ def run_preflight_checks(
     *,
     skip_bootstrap: bool = False,
     strict: bool = False,
-    which_fn: Callable[[str], str | None] = shutil.which,
+    which_fn: Callable[[str], str | None] = _default_which,
     version_probe_fn: Callable[[str, str], str] = probe_tool_version,
 ) -> dict[str, Any]:
     """Check required and recommended system tools and return a structured report."""

@@ -88,6 +88,7 @@ wk upgrade --all --sync-recommended
 | `wk-opti` | 通用默认 | 单次改动、单 Commit 或分支差异的轻量性能、多余拷贝与反过度封装审查 |
 | `wk-commit` | 通用默认 | 按清晰暂存范围、暂存 diff 审查、`governance-sync` 与中文提交门禁执行安全提交 |
 | `wk-ship` | 通用默认 | 写完代码后一键收尾编排：基线快检 → `wk-opti` 局域精简 → 治理同步 → 独立只读 `wk-review` 收敛与终检（不自动提交，通过后交由 `wk-commit`） |
+| `wk-pi-flow` | 可选启用（`--add-skills wk-pi-flow`） | 跨 Agent 三段式闭环：主控编写并校验执行计划卡（人工确认）→ 委托原版 `pi`（`--mode json` 流式输出）实施并完成验证/格式化/`wk-opti`/治理同步 → 主控独立只读 `wk-review` 二审与最多 2 轮定点返工（不自动提交） |
 | `wk-perf` | 通用默认 | 跨模块/完整闭环的性能优化（计划卡 + 基准对比 + 两级验证 + 安全回滚 + 正式报告） |
 | `wk-audit-cpp` | 检测到 C/C++ 自动启用 | C/C++ 全仓/增量只读质量、异常安全与并发静态审计 |
 

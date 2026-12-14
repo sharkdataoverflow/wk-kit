@@ -1,17 +1,18 @@
 {
   "schema_version": 1,
-  "kit_version": "0.4.0",
+  "kit_version": "0.5.0",
   "mode": "copy",
   "local_only": false,
   "skills": [
     "wk-commit",
     "wk-opti",
     "wk-perf",
+    "wk-pi-flow",
     "wk-review",
     "wk-ship",
     "wk-sync"
   ],
-  "updated_at": "2026-12-10T06:08:26Z",
+  "updated_at": "2026-12-14T09:08:30Z",
   "files": {
     ".agents/skills/wk-commit/SKILL.md": {
       "type": "file",
@@ -24,6 +25,10 @@
     ".agents/skills/wk-perf/SKILL.md": {
       "type": "file",
       "sha256": "da2c5fa1ca0cfd7fddc806dea838335e9d943f34d4391c3666f8c4661ac8c8e6"
+    },
+    ".agents/skills/wk-pi-flow/SKILL.md": {
+      "type": "file",
+      "sha256": "794d6c1da4a0c8c4ffe7272b2097c9bae267d590dc61f29a90f1e19b49f1834f"
     },
     ".agents/skills/wk-review/SKILL.md": {
       "type": "file",
@@ -39,7 +44,7 @@
     },
     ".agents/wk-overrides/README.md": {
       "type": "file",
-      "sha256": "0d059510e9ca8120e100ab4796b78c975d928e9fb881bae5a58497b27980042f"
+      "sha256": "1b15d5b790b3f9d28d99004dfe446029732416f1e2215d5f90dc3d8de7b582f5"
     }
   }
 }

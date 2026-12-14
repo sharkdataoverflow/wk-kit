@@ -171,7 +171,7 @@ class DocsContractTest(unittest.TestCase):
             self.assertTrue(any("Frontmatter status 'approve' invalid" in e for e in data["errors"]))
 
     def test_opti_and_ship_workflow_reports_pass_validation(self) -> None:
-        for workflow in ("wk-opti", "wk-ship"):
+        for workflow in ("wk-opti", "wk-ship", "wk-pi-flow"):
             report = VALID_UNIFIED_REPORT.replace("workflow: wk-perf", f"workflow: {workflow}").replace(
                 "status: success", "status: completed"
             )
@@ -217,6 +217,17 @@ class DocsContractTest(unittest.TestCase):
             self.assertIn(f"name: {skill_dir.name}", text)
             self.assertIn(".agents/wk-overrides/", text)
             self.assertLessEqual(len(lines), 80)
+
+    def test_wk_pi_flow_cli_invocation_contract(self) -> None:
+        text = (REPO_ROOT / "wk_kit" / "templates" / "skills" / "wk-pi-flow" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        # @file must be a separate positional arg after -p, never merged into the quoted prompt string
+        self.assertIn("--session-id <ID>", text)
+        self.assertIn("--exclude-tools ask_question", text)
+        self.assertIn("--mode json", text)
+        self.assertIn('-p @docs/exec-plans/active/<ID>.md "', text)
+        self.assertNotIn('-p "@docs/exec-plans/active/<ID>.md ', text)
 
 
 if __name__ == "__main__":

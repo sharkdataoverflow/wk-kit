@@ -9,6 +9,7 @@
 - `wk-perf.md`
 - `wk-opti.md`
 - `wk-ship.md`
+- `wk-pi-flow.md`
 
 `.agents/skills/wk-*/SKILL.md` 属于 `wk-kit` 托管文件，升级时由 `wk upgrade` 管理；
 本目录中的自定义规则文件永远不会被 `wk upgrade` 覆盖。

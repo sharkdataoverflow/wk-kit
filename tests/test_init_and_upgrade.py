@@ -422,6 +422,14 @@ class InitAndUpgradeTest(unittest.TestCase):
                 self.assertEqual(item["added_skills"], [])
                 self.assertEqual(item["missing_recommended_skills"], [])
 
+            # Opt-in skill wk-pi-flow is not forced by --sync-recommended, and can be added via --add-skills
+            self.assertFalse((py_repo / ".agents/skills/wk-pi-flow").exists())
+            p_pi = run_wk(["upgrade", str(py_repo), "--add-skills", "wk-pi-flow"], env)
+            self.assertEqual(p_pi.returncode, 0, msg=p_pi.stderr + p_pi.stdout)
+            pi_res = json.loads(p_pi.stdout)
+            self.assertEqual(pi_res["added_skills"], ["wk-pi-flow"])
+            self.assertTrue((py_repo / ".agents/skills/wk-pi-flow/SKILL.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
